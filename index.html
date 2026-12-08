@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CPU Scheduling Simulator // Cryo-OS Anime Edition</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@500;700&family=Orbitron:wght@600;700;800&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+    <!-- Atmospheric Ice Anime Backdrop & Particle Canvas -->
+    <div class="cryo-backdrop" aria-hidden="true"></div>
+    <div class="cryo-aurora" aria-hidden="true"></div>
+    <div class="cryo-grid-overlay" aria-hidden="true"></div>
+    <canvas id="iceCanvas" aria-hidden="true"></canvas>
+
+    <header class="header">
+        <div class="hero-inner">
+            <div class="hero-magic-circle" aria-hidden="true">
+                <svg viewBox="0 0 200 200" class="magic-svg">
+                    <circle cx="100" cy="100" r="92" fill="none" stroke="currentColor" stroke-width="1.2" stroke-dasharray="6 4"/>
+                    <circle cx="100" cy="100" r="76" fill="none" stroke="currentColor" stroke-width="1.5"/>
+                    <circle cx="100" cy="100" r="54" fill="none" stroke="currentColor" stroke-width="1" stroke-dasharray="2 4"/>
+                    <polygon points="100,14 174,142 26,142" fill="none" stroke="currentColor" stroke-width="1.4"/>
+                    <polygon points="100,186 174,58 26,58" fill="none" stroke="currentColor" stroke-width="1.4"/>
+                    <polygon points="100,32 158,100 100,168 42,100" fill="none" stroke="currentColor" stroke-width="1"/>
+                </svg>
+            </div>
+
+            <div class="hero-copy">
+                <div class="anime-eyebrow">
+                    <span class="jp-tag">氷結システム</span>
+                    <span class="divider-dot">◆</span>
+                    <span class="hud-code">ABSOLUTE ZERO KERNEL // V2.0</span>
+                </div>
+
+                <h1>CPU Scheduling Simulator</h1>
+                <p>Simulasi Algoritma Penjadwalan Proses pada Sistem Operasi</p>
+
+                <div class="hero-hud-pills">
+                    <span class="hud-pill hud-pill-primary" id="algoBadge">
+                        <span class="pulse-dot"></span>
+                        MODE: FCFS • NON-PREEMPTIVE
+                    </span>
+                    <span class="hud-pill">
+                        ❄ CRYO-CORE: ONLINE
+                    </span>
+                </div>
+            </div>
+        </div>
+        <div class="hero-frost-edge" aria-hidden="true"></div>
+    </header>
+
+    <main class="container">
+
+        <!-- Input Proses -->
+        <section class="panel panel-input">
+            <div class="panel-hud-bar">
+                <span class="panel-code">SYS.01 // PROCESS CONFIG</span>
+                <span class="panel-jp">プロセス設定</span>
+            </div>
+            <h2>Input Proses</h2>
+
+            <div class="controls-grid">
+                <div class="form-group">
+                    <label for="algorithm">Pilih Algoritma</label>
+                    <select id="algorithm">
+                        <option value="fcfs">FCFS (Non-Preemptive)</option>
+                        <option value="sjf">SJF (Non-Preemptive)</option>
+                        <option value="srtf">SRTF (Preemptive)</option>
+                        <option value="rr">Round Robin (Preemptive)</option>
+                        <option value="hrn">HRN (Non-Preemptive)</option>
+                    </select>
+                </div>
+
+                <div class="form-group" id="quantumGroup" hidden>
+                    <label for="quantum">Time Quantum</label>
+                    <input type="number" id="quantum" min="1" value="2">
+                </div>
+
+                <div class="form-group">
+                    <label for="processCount">Jumlah Proses (1–6)</label>
+                    <input type="number" id="processCount" min="1" max="6" value="5">
+                </div>
+            </div>
+
+            <div class="action-bar">
+                <button type="button" id="generateBtn" class="btn-secondary">
+                    <span class="btn-icon">❄</span>
+                    <span>Buat Input Proses</span>
+                </button>
+            </div>
+
+            <div id="processInputs"></div>
+
+            <div class="action-bar action-bar-main">
+                <button type="button" id="calculateBtn" class="btn-primary">
+                    <span class="btn-icon">⚡</span>
+                    <span>Hitung Penjadwalan</span>
+                </button>
+            </div>
+
+            <p id="message" class="message"></p>
+        </section>
+
+        <!-- Gantt Chart -->
+        <section class="panel panel-gantt">
+            <div class="panel-hud-bar">
+                <span class="panel-code">SYS.02 // CRYO TIMELINE</span>
+                <span class="panel-jp">タイムライン</span>
+            </div>
+            <h2>Gantt Chart</h2>
+            <div id="ganttChart" class="gantt-container">
+                <div class="empty-cryo-state">
+                    <span class="crystal-glyph">❖</span>
+                    <span>Hasil Gantt Chart akan ditampilkan di sini.</span>
+                </div>
+            </div>
+            <div id="ganttExplanation"></div>
+            <div id="hrnLogs"></div>
+        </section>
+
+        <!-- Hasil Perhitungan -->
+        <section class="panel panel-results">
+            <div class="panel-hud-bar">
+                <span class="panel-code">SYS.03 // EXECUTION MATRIX</span>
+                <span class="panel-jp">計算結果</span>
+            </div>
+            <h2>Hasil Perhitungan</h2>
+            <div id="results">
+                <div class="empty-cryo-state">
+                    <span class="crystal-glyph">❄</span>
+                    <span>Tekan <strong>Hitung Penjadwalan</strong> untuk membekukan dan memproses antrean CPU.</span>
+                </div>
+            </div>
+        </section>
+
+        <!-- Rata-rata -->
+        <section class="panel panel-averages">
+            <div class="panel-hud-bar">
+                <span class="panel-code">SYS.04 // PERFORMANCE TELEMETRY</span>
+                <span class="panel-jp">平均パフォーマンス</span>
+            </div>
+            <h2>Rata-rata Perhitungan</h2>
+            <div id="averages">
+                <div class="empty-cryo-state">
+                    <span class="crystal-glyph">◈</span>
+                    <span>Metrik rata-rata Turnaround, Waiting, dan Response Time akan muncul di sini.</span>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <footer>
+        <div class="footer-crystal-line" aria-hidden="true">❄ ─── ◆ ─── ❄</div>
+        <p>CPU Scheduling Simulator // Mata Kuliah Sistem Operasi</p>
+        <span class="footer-sub">CRYO-OS ANIME INTERFACE • ABSOLUTE ZERO EDITION</span>
+    </footer>
+
+    <script src="script.js"></script>
+</body>
+</html>
