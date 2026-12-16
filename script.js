@@ -44,11 +44,13 @@ function generateInputs() {
     const count = Number(processCount.value);
 
     if (!Number.isInteger(count) || count < 1 || count > 6) {
+        message.classList.remove("is-info");
         message.textContent = "Jumlah proses harus antara 1 sampai 6.";
         return;
     }
 
     message.textContent = "";
+    message.classList.remove("is-info");
     processInputs.innerHTML = "";
 
     for (let i = 0; i < count; i++) {
@@ -763,6 +765,7 @@ function displayHRNLogs(logs) {
 function calculateScheduling() {
     try {
         message.textContent = "";
+        message.classList.remove("is-info");
         hrnLogs.innerHTML = "";
         if (ganttExplanation) ganttExplanation.innerHTML = "";
 
@@ -851,6 +854,459 @@ algorithm.addEventListener("change", () => {
 // Input awal otomatis ditampilkan
 updateAlgoBadge();
 generateInputs();
+
+// ==========================================
+// 15B. MEDIA PEMBELAJARAN HRN (TAB, LATIHAN ACAK & PENILAIAN)
+// ==========================================
+
+(function initLearningMedia() {
+    const toggleBtn = document.getElementById("toggleLearningBtn");
+    const learningBody = document.getElementById("learningBody");
+    const tabBtns = document.querySelectorAll(".tab-btn");
+    const tabPanels = document.querySelectorAll(".tab-panel");
+
+    const quizRandNoIdleBtn = document.getElementById("quizRandNoIdle");
+    const quizRandIdleBtn = document.getElementById("quizRandIdle");
+    const quizPreset1Btn = document.getElementById("quizPreset1");
+    const quizPreset2Btn = document.getElementById("quizPreset2");
+    const loadQuizToSimBtn = document.getElementById("loadQuizToSimBtn");
+    const checkQuizBtn = document.getElementById("checkQuizBtn");
+    const resetQuizBtn = document.getElementById("resetQuizBtn");
+    const toggleQuizSolutionBtn = document.getElementById("toggleQuizSolutionBtn");
+
+    const quizModeBadge = document.getElementById("quizModeBadge");
+    const quizProblemTitle = document.getElementById("quizProblemTitle");
+    const quizTableContainer = document.getElementById("quizTableContainer");
+    const quizOrderGrid = document.getElementById("quizOrderGrid");
+    const quizAvgTatInput = document.getElementById("quizAvgTatInput");
+    const quizAvgWtInput = document.getElementById("quizAvgWtInput");
+    const quizAvgTatStatus = document.getElementById("quizAvgTatStatus");
+    const quizAvgWtStatus = document.getElementById("quizAvgWtStatus");
+    const quizFeedback = document.getElementById("quizFeedback");
+    const quizSolutionBox = document.getElementById("quizSolutionBox");
+
+    const fixedPresets = {
+        latihan1: {
+            badge: "SOAL TETAP 1 • TANPA IDLE",
+            isIdleMode: false,
+            title: "Latihan HRN 6 Proses — Kasus Standar (Ada Tie-Breaker RR)",
+            items: [
+                { at: 0, bt: 4 },
+                { at: 1, bt: 2 },
+                { at: 2, bt: 5 },
+                { at: 3, bt: 1 },
+                { at: 4, bt: 4 },
+                { at: 5, bt: 2 }
+            ]
+        },
+        latihan2: {
+            badge: "SOAL TETAP 2 • ADA IDLE",
+            isIdleMode: true,
+            title: "Latihan HRN 6 Proses — Kasus AT Acak & CPU Idle",
+            items: [
+                { at: 3, bt: 4 },
+                { at: 0, bt: 1 },
+                { at: 5, bt: 5 },
+                { at: 4, bt: 2 },
+                { at: 15, bt: 2 },
+                { at: 10, bt: 3 }
+            ]
+        }
+    };
+
+    let currentQuiz = null;
+    let currentSolution = null;
+    let randomCounter = 0;
+
+    function randInt(min, max) {
+        return Math.floor(Math.random() * (max - min + 1)) + min;
+    }
+
+    function solveQuizItems(items) {
+        const procs = items.map((x, idx) => ({
+            id: `P${idx + 1}`,
+            at: x.at,
+            bt: x.bt,
+            remaining: x.bt,
+            firstStart: null,
+            ct: 0,
+            order: idx
+        }));
+        const logs = [];
+        const chart = runHRN(procs, logs);
+        calculateMetrics(procs);
+
+        const n = procs.length;
+        const totalTAT = procs.reduce((sum, p) => sum + p.tat, 0);
+        const totalWT = procs.reduce((sum, p) => sum + p.wt, 0);
+        const totalRT = procs.reduce((sum, p) => sum + p.rt, 0);
+
+        return {
+            chart,
+            logs,
+            processes: procs,
+            order: logs.map((l) => l.selected),
+            hasIdle: chart.some((seg) => seg.id === "Idle"),
+            totalTAT,
+            totalWT,
+            totalRT,
+            avgTAT: totalTAT / n,
+            avgWT: totalWT / n,
+            avgRT: totalRT / n
+        };
+    }
+
+    function generateRandomProblem(wantIdle) {
+        randomCounter++;
+        for (let attempt = 0; attempt < 40; attempt++) {
+            let items = [];
+            if (!wantIdle) {
+                const ats = [1, 2, 3, 4, 5].sort(() => Math.random() - 0.5);
+                items = [
+                    { at: 0, bt: randInt(3, 6) },
+                    ...ats.map((at) => ({ at, bt: randInt(1, 6) }))
+                ];
+            } else {
+                const earlyBt = randInt(1, 2);
+                const afterIdle = earlyBt + randInt(1, 3);
+                const rawAts = [
+                    0,
+                    afterIdle,
+                    afterIdle + randInt(1, 2),
+                    afterIdle + randInt(2, 4),
+                    afterIdle + randInt(5, 8),
+                    afterIdle + randInt(9, 13)
+                ];
+                // Acak posisi proses selain P2 atau acak seluruh urutan P1..P6
+                const paired = rawAts.map((at, idx) => ({
+                    at,
+                    bt: idx === 0 ? earlyBt : randInt(1, 6)
+                }));
+                items = paired.sort(() => Math.random() - 0.5);
+            }
+
+            const sol = solveQuizItems(items);
+            if (sol.hasIdle === wantIdle) {
+                return {
+                    badge: wantIdle
+                        ? `SOAL ACAK #${randomCounter} • ADA IDLE`
+                        : `SOAL ACAK #${randomCounter} • TANPA IDLE`,
+                    isIdleMode: wantIdle,
+                    title: wantIdle
+                        ? "Latihan Acak 6 Proses — Ada Jeda CPU Idle & AT Acak"
+                        : "Latihan Acak 6 Proses — Tanpa CPU Idle",
+                    items
+                };
+            }
+        }
+
+        return wantIdle ? fixedPresets.latihan2 : fixedPresets.latihan1;
+    }
+
+    function clearQuizFeedback() {
+        if (quizFeedback) {
+            quizFeedback.hidden = true;
+            quizFeedback.className = "quiz-feedback";
+            quizFeedback.innerHTML = "";
+        }
+        document.querySelectorAll(".quiz-order-select").forEach((sel) => {
+            sel.classList.remove("is-input-correct", "is-input-wrong");
+        });
+        document.querySelectorAll(".quiz-slot-status").forEach((st) => {
+            st.textContent = "";
+            st.className = "field-status quiz-slot-status";
+        });
+        [quizAvgTatInput, quizAvgWtInput].forEach((inp) => {
+            if (inp) inp.classList.remove("is-input-correct", "is-input-wrong");
+        });
+        [quizAvgTatStatus, quizAvgWtStatus].forEach((st) => {
+            if (st) {
+                st.textContent = "";
+                st.className = "field-status";
+            }
+        });
+    }
+
+    function renderSolutionBox(sol) {
+        if (!quizSolutionBox) return;
+        const ganttStr = sol.chart.map((c) => `${c.id}[${c.start}-${c.end}]`).join(" | ");
+        const stepLines = sol.logs
+            .map((l, idx) => {
+                const idleTxt = l.idleBefore
+                    ? `<li><strong>t = ${l.idleBefore.start} → ${l.idleBefore.end} (CPU Idle):</strong> Belum ada proses tiba.</li>`
+                    : "";
+                const candTxt = l.candidates
+                    .map((c) => `${c.id}=${c.ratio.toFixed(2)}`)
+                    .join(", ");
+                return `${idleTxt}<li><strong>Langkah ${idx + 1} (t = ${l.time}):</strong> ${candTxt} → pilih <strong>${l.selected}</strong> (<code>${l.start} → ${l.end}</code>)</li>`;
+            })
+            .join("");
+
+        quizSolutionBox.innerHTML = `
+            <p><strong>Gantt Chart:</strong> <code>${ganttStr}</code></p>
+            <p><strong>Urutan Eksekusi:</strong> <code>${sol.order.join(" → ")}</code></p>
+            <ul>${stepLines}</ul>
+            <p class="quiz-avg-line">
+                <strong>Rata-rata:</strong>
+                Avg TAT = <code>${sol.totalTAT} / 6 = ${sol.avgTAT.toFixed(2)}</code> |
+                Avg WT = <code>${sol.totalWT} / 6 = ${sol.avgWT.toFixed(2)}</code> |
+                Avg RT = <code>${sol.avgRT.toFixed(2)}</code>
+            </p>
+        `;
+    }
+
+    function renderQuizProblem(problem) {
+        currentQuiz = problem;
+        currentSolution = solveQuizItems(problem.items);
+
+        if (quizModeBadge) {
+            quizModeBadge.textContent = problem.badge;
+            quizModeBadge.classList.toggle("quiz-badge-idle", Boolean(problem.isIdleMode));
+        }
+        if (quizProblemTitle) {
+            quizProblemTitle.textContent = problem.title;
+        }
+
+        if (quizTableContainer) {
+            const heads = problem.items.map((_, i) => `<th>P${i + 1}</th>`).join("");
+            const ats = problem.items.map((x) => `<td>${x.at}</td>`).join("");
+            const bts = problem.items.map((x) => `<td>${x.bt}</td>`).join("");
+            quizTableContainer.innerHTML = `
+                <table class="quiz-table">
+                    <thead>
+                        <tr><th>Proses</th>${heads}</tr>
+                    </thead>
+                    <tbody>
+                        <tr><td><strong>AT</strong></td>${ats}</tr>
+                        <tr><td><strong>BT</strong></td>${bts}</tr>
+                    </tbody>
+                </table>
+            `;
+        }
+
+        if (quizOrderGrid) {
+            const options = problem.items
+                .map((_, i) => `<option value="P${i + 1}">P${i + 1}</option>`)
+                .join("");
+            quizOrderGrid.innerHTML = problem.items
+                .map(
+                    (_, i) => `
+                    <div class="quiz-order-slot">
+                        <label for="quizOrder${i}">Urutan Ke-${i + 1}</label>
+                        <select id="quizOrder${i}" class="quiz-order-select" data-slot="${i}">
+                            <option value="">-- Pilih --</option>
+                            ${options}
+                        </select>
+                        <span class="field-status quiz-slot-status" id="quizSlotStatus${i}"></span>
+                    </div>
+                `
+                )
+                .join("");
+        }
+
+        if (quizAvgTatInput) quizAvgTatInput.value = "";
+        if (quizAvgWtInput) quizAvgWtInput.value = "";
+        clearQuizFeedback();
+
+        renderSolutionBox(currentSolution);
+        if (quizSolutionBox) quizSolutionBox.hidden = true;
+        if (toggleQuizSolutionBtn) {
+            toggleQuizSolutionBtn.setAttribute("aria-expanded", "false");
+            toggleQuizSolutionBtn.textContent = "❄ Lihat Kunci Jawaban";
+        }
+    }
+
+    function resetQuizInputs() {
+        document.querySelectorAll(".quiz-order-select").forEach((sel) => {
+            sel.value = "";
+        });
+        if (quizAvgTatInput) quizAvgTatInput.value = "";
+        if (quizAvgWtInput) quizAvgWtInput.value = "";
+        clearQuizFeedback();
+    }
+
+    function checkQuizAnswers(e) {
+        if (!currentSolution) return;
+        clearQuizFeedback();
+
+        const selects = Array.from(document.querySelectorAll(".quiz-order-select"));
+        let score = 0;
+        const totalQuestions = selects.length + 2;
+        let hasEmpty = false;
+
+        selects.forEach((sel, idx) => {
+            const expected = currentSolution.order[idx];
+            const statusEl = document.getElementById(`quizSlotStatus${idx}`);
+            if (!sel.value) {
+                hasEmpty = true;
+                sel.classList.add("is-input-wrong");
+                if (statusEl) {
+                    statusEl.classList.add("is-wrong");
+                    statusEl.textContent = "Belum dipilih";
+                }
+            } else if (sel.value === expected) {
+                score++;
+                sel.classList.add("is-input-correct");
+                if (statusEl) {
+                    statusEl.classList.add("is-correct");
+                    statusEl.textContent = "✔ Benar";
+                }
+            } else {
+                sel.classList.add("is-input-wrong");
+                if (statusEl) {
+                    statusEl.classList.add("is-wrong");
+                    statusEl.textContent = `✘ Seharusnya ${expected}`;
+                }
+            }
+        });
+
+        const checkNumeric = (inputEl, statusEl, expectedVal) => {
+            if (!inputEl) return;
+            const raw = inputEl.value.trim();
+            const parsed = Number(raw);
+            if (raw === "" || Number.isNaN(parsed)) {
+                hasEmpty = true;
+                inputEl.classList.add("is-input-wrong");
+                if (statusEl) {
+                    statusEl.classList.add("is-wrong");
+                    statusEl.textContent = "Belum diisi";
+                }
+            } else if (Math.abs(parsed - expectedVal) <= 0.02) {
+                score++;
+                inputEl.classList.add("is-input-correct");
+                if (statusEl) {
+                    statusEl.classList.add("is-correct");
+                    statusEl.textContent = `✔ Tepat (${expectedVal.toFixed(2)})`;
+                }
+            } else {
+                inputEl.classList.add("is-input-wrong");
+                if (statusEl) {
+                    statusEl.classList.add("is-wrong");
+                    statusEl.textContent = `✘ Seharusnya ${expectedVal.toFixed(2)}`;
+                }
+            }
+        };
+
+        checkNumeric(quizAvgTatInput, quizAvgTatStatus, currentSolution.avgTAT);
+        checkNumeric(quizAvgWtInput, quizAvgWtStatus, currentSolution.avgWT);
+
+        if (quizFeedback) {
+            const pct = Math.round((score / totalQuestions) * 100);
+            quizFeedback.hidden = false;
+            if (score === totalQuestions) {
+                quizFeedback.classList.add("is-perfect");
+                quizFeedback.innerHTML = `<strong>🏆 Skor ${score}/${totalQuestions} (${pct}%): SEMPURNA!</strong> Semua urutan eksekusi HRN serta Average TAT &amp; WT benar semua!`;
+                if (window.spawnCryoBurst) {
+                    const rect = checkQuizBtn.getBoundingClientRect();
+                    window.spawnCryoBurst(
+                        (e && e.clientX) || rect.left + rect.width / 2,
+                        (e && e.clientY) || rect.top + rect.height / 2,
+                        28
+                    );
+                }
+            } else if (hasEmpty && score === 0) {
+                quizFeedback.classList.add("is-error");
+                quizFeedback.innerHTML = `<strong>⚠ Lengkapi dulu isiannya!</strong> Pilih urutan <code>P1</code>–<code>P6</code> dan isi perkiraan Average TAT &amp; WT, lalu cek lagi.`;
+            } else {
+                quizFeedback.classList.add("is-partial");
+                quizFeedback.innerHTML = `<strong>❄ Skor ${score}/${totalQuestions} (${pct}%)</strong> — Kotak merah menunjukkan jawaban yang masih perlu dikoreksi. Klik <strong>Lihat Kunci Jawaban</strong> atau <strong>Isi Soal Ini ke Simulator</strong> untuk melihat pembahasan lengkapnya.`;
+            }
+        }
+    }
+
+    if (toggleBtn && learningBody) {
+        toggleBtn.addEventListener("click", () => {
+            const willHide = !learningBody.hidden;
+            learningBody.hidden = willHide;
+            toggleBtn.setAttribute("aria-expanded", String(!willHide));
+            toggleBtn.innerHTML = `<span>${willHide ? "Tampilkan Materi" : "Sembunyikan Materi"}</span>`;
+        });
+    }
+
+    tabBtns.forEach((btn) => {
+        btn.addEventListener("click", () => {
+            const targetName = btn.dataset.tab;
+            tabBtns.forEach((b) => {
+                const active = b === btn;
+                b.classList.toggle("is-active", active);
+                b.setAttribute("aria-selected", String(active));
+            });
+            tabPanels.forEach((panel) => {
+                const active = panel.id === `tab-${targetName}`;
+                panel.classList.toggle("is-active", active);
+                panel.hidden = !active;
+            });
+        });
+    });
+
+    if (quizRandNoIdleBtn) {
+        quizRandNoIdleBtn.addEventListener("click", () => renderQuizProblem(generateRandomProblem(false)));
+    }
+    if (quizRandIdleBtn) {
+        quizRandIdleBtn.addEventListener("click", () => renderQuizProblem(generateRandomProblem(true)));
+    }
+    if (quizPreset1Btn) {
+        quizPreset1Btn.addEventListener("click", () => renderQuizProblem(fixedPresets.latihan1));
+    }
+    if (quizPreset2Btn) {
+        quizPreset2Btn.addEventListener("click", () => renderQuizProblem(fixedPresets.latihan2));
+    }
+    if (checkQuizBtn) {
+        checkQuizBtn.addEventListener("click", checkQuizAnswers);
+    }
+    if (resetQuizBtn) {
+        resetQuizBtn.addEventListener("click", resetQuizInputs);
+    }
+    if (toggleQuizSolutionBtn && quizSolutionBox) {
+        toggleQuizSolutionBtn.addEventListener("click", () => {
+            const willShow = quizSolutionBox.hidden;
+            quizSolutionBox.hidden = !willShow;
+            toggleQuizSolutionBtn.setAttribute("aria-expanded", String(willShow));
+            toggleQuizSolutionBtn.textContent = willShow
+                ? "❄ Sembunyikan Kunci Jawaban"
+                : "❄ Lihat Kunci Jawaban";
+        });
+    }
+    if (loadQuizToSimBtn) {
+        loadQuizToSimBtn.addEventListener("click", (e) => {
+            if (!currentQuiz) return;
+
+            algorithm.value = "hrn";
+            quantumGroup.hidden = true;
+            updateAlgoBadge();
+
+            processCount.value = String(currentQuiz.items.length);
+            generateInputs();
+
+            const atInputs = document.querySelectorAll(".at");
+            const btInputs = document.querySelectorAll(".bt");
+            currentQuiz.items.forEach((item, idx) => {
+                if (atInputs[idx]) atInputs[idx].value = String(item.at);
+                if (btInputs[idx]) btInputs[idx].value = String(item.bt);
+            });
+
+            message.classList.add("is-info");
+            message.textContent = `${currentQuiz.badge} berhasil diisikan ke input! Klik "Hitung Penjadwalan" untuk melihat Gantt Chart & pembahasannya.`;
+
+            const inputPanel = document.getElementById("inputPanel");
+            if (inputPanel && typeof inputPanel.scrollIntoView === "function") {
+                inputPanel.scrollIntoView({ behavior: "smooth", block: "start" });
+            }
+
+            if (window.spawnCryoBurst) {
+                const rect = loadQuizToSimBtn.getBoundingClientRect();
+                window.spawnCryoBurst(
+                    (e && e.clientX) || rect.left + rect.width / 2,
+                    (e && e.clientY) || rect.top + rect.height / 2,
+                    18
+                );
+            }
+        });
+    }
+
+    // Muat soal latihan awal
+    renderQuizProblem(fixedPresets.latihan1);
+})();
 
 // ==========================================
 // 16. CRYO-ANIME ICE PARTICLE ENGINE
