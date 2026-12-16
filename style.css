@@ -1,1523 +1,1706 @@
-// ==========================================
-// CPU SCHEDULING SIMULATOR
-// FCFS, SJF, SRTF, ROUND ROBIN, dan HRN
-// ==========================================
+/* ==========================================================
+   CRYO-OS // ICE ANIME THEME — CPU SCHEDULING SIMULATOR
+   ========================================================== */
 
-const algorithm = document.getElementById("algorithm");
-const processCount = document.getElementById("processCount");
-const quantum = document.getElementById("quantum");
-const quantumGroup = document.getElementById("quantumGroup");
-const processInputs = document.getElementById("processInputs");
-const generateBtn = document.getElementById("generateBtn");
-const calculateBtn = document.getElementById("calculateBtn");
-const ganttChart = document.getElementById("ganttChart");
-const results = document.getElementById("results");
-const averages = document.getElementById("averages");
-const message = document.getElementById("message");
-const hrnLogs = document.getElementById("hrnLogs");
-const ganttExplanation = document.getElementById("ganttExplanation");
+:root {
+    --bg-abyss: #030916;
+    --bg-glacial: #07152b;
+    --bg-surface: rgba(8, 21, 46, 0.74);
+    --bg-surface-strong: rgba(6, 17, 38, 0.88);
+    --bg-card: rgba(11, 28, 58, 0.68);
+    --ice-white: #ecfeff;
+    --ice-cyan: #67e8f9;
+    --ice-sky: #38bdf8;
+    --ice-deep: #0284c7;
+    --ice-indigo: #818cf8;
+    --text-main: #e0f2fe;
+    --text-muted: #94a3b8;
+    --frost-border: rgba(103, 232, 249, 0.28);
+    --frost-border-bright: rgba(165, 243, 252, 0.62);
+    --glow-cyan: 0 0 24px rgba(56, 189, 248, 0.35);
+    --glow-crystal: 0 10px 35px rgba(2, 132, 199, 0.28);
+    --font-display: "Orbitron", "Rajdhani", sans-serif;
+    --font-body: "Rajdhani", "Noto Sans JP", system-ui, -apple-system, sans-serif;
+}
 
-const algoBadge = document.getElementById("algoBadge");
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
 
-const colors = [
-    "linear-gradient(135deg, #0284c7, #38bdf8)",
-    "linear-gradient(135deg, #0d9488, #2dd4bf)",
-    "linear-gradient(135deg, #7c3aed, #c084fc)",
-    "linear-gradient(135deg, #d97706, #fbbf24)",
-    "linear-gradient(135deg, #0891b2, #67e8f9)",
-    "linear-gradient(135deg, #e11d48, #fb7185)"
-];
+[hidden] {
+    display: none !important;
+}
 
-const algoLabels = {
-    fcfs: "MODE: FCFS • NON-PREEMPTIVE",
-    sjf: "MODE: SJF • NON-PREEMPTIVE",
-    srtf: "MODE: SRTF • PREEMPTIVE",
-    rr: "MODE: ROUND ROBIN • PREEMPTIVE",
-    hrn: "MODE: HRN • NON-PREEMPTIVE"
-};
+html {
+    scroll-behavior: smooth;
+}
 
-// ==========================================
-// 1. MENAMPILKAN INPUT PROSES
-// ==========================================
+body {
+    font-family: var(--font-body);
+    background-color: var(--bg-abyss);
+    color: var(--text-main);
+    line-height: 1.55;
+    min-height: 100vh;
+    overflow-x: hidden;
+    position: relative;
+}
 
-function generateInputs() {
-    const count = Number(processCount.value);
+/* Custom Ice Scrollbar */
+::-webkit-scrollbar {
+    width: 9px;
+    height: 9px;
+}
 
-    if (!Number.isInteger(count) || count < 1 || count > 6) {
-        message.classList.remove("is-info");
-        message.textContent = "Jumlah proses harus antara 1 sampai 6.";
-        return;
+::-webkit-scrollbar-track {
+    background: #040c1d;
+}
+
+::-webkit-scrollbar-thumb {
+    background: linear-gradient(180deg, #0ea5e9, #67e8f9);
+    border-radius: 999px;
+    border: 2px solid #040c1d;
+}
+
+/* ==========================================================
+   ATMOSPHERIC BACKDROP, AURORA, HUD GRID & ICE CANVAS
+   ========================================================== */
+
+.cryo-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+    background:
+        radial-gradient(circle at 80% 35%, rgba(56, 189, 248, 0.14), transparent 52%),
+        linear-gradient(120deg, rgba(3, 9, 22, 0.94) 15%, rgba(5, 17, 38, 0.78) 55%, rgba(7, 25, 54, 0.68) 100%),
+        url("ice-anime-bg.jpg") right center / cover no-repeat;
+    opacity: 0.55;
+}
+
+.cryo-aurora {
+    position: fixed;
+    inset: -20%;
+    z-index: 0;
+    pointer-events: none;
+    background:
+        radial-gradient(ellipse at 25% 20%, rgba(34, 211, 238, 0.14), transparent 50%),
+        radial-gradient(ellipse at 75% 80%, rgba(59, 130, 246, 0.15), transparent 55%);
+    animation: auroraDrift 16s ease-in-out infinite alternate;
+}
+
+.cryo-grid-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+    background-image:
+        linear-gradient(rgba(103, 232, 249, 0.035) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(103, 232, 249, 0.035) 1px, transparent 1px);
+    background-size: 46px 46px;
+    mask-image: radial-gradient(circle at center, rgba(0, 0, 0, 0.85), transparent 90%);
+}
+
+#iceCanvas {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 1;
+    pointer-events: none;
+}
+
+/* ==========================================================
+   HERO HEADER — CRYO VALKYRIE ANIME BANNER
+   ========================================================== */
+
+.header {
+    position: relative;
+    z-index: 2;
+    min-height: 290px;
+    display: flex;
+    align-items: center;
+    overflow: hidden;
+    background:
+        linear-gradient(90deg,
+            rgba(3, 10, 24, 0.94) 0%,
+            rgba(5, 17, 40, 0.84) 44%,
+            rgba(8, 28, 62, 0.28) 76%,
+            rgba(8, 28, 62, 0.14) 100%),
+        linear-gradient(180deg, rgba(3, 9, 22, 0.25) 0%, rgba(3, 9, 22, 0.85) 100%),
+        url("ice-anime-bg.jpg") right 18% / cover no-repeat;
+    border-bottom: 1px solid var(--frost-border);
+    box-shadow: 0 18px 50px rgba(0, 0, 0, 0.6);
+}
+
+.hero-inner {
+    position: relative;
+    width: 92%;
+    max-width: 1080px;
+    margin: 0 auto;
+    padding: 42px 0 46px;
+}
+
+.hero-magic-circle {
+    position: absolute;
+    left: -55px;
+    top: 50%;
+    width: 260px;
+    height: 260px;
+    transform: translateY(-50%);
+    color: rgba(103, 232, 249, 0.22);
+    pointer-events: none;
+    filter: drop-shadow(0 0 14px rgba(56, 189, 248, 0.35));
+}
+
+.magic-svg {
+    width: 100%;
+    height: 100%;
+    animation: spinMagic 32s linear infinite;
+}
+
+.hero-copy {
+    position: relative;
+    max-width: 620px;
+    z-index: 2;
+}
+
+.anime-eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 14px;
+    padding: 5px 14px;
+    background: rgba(8, 28, 60, 0.72);
+    border: 1px solid var(--frost-border);
+    border-radius: 4px;
+    backdrop-filter: blur(8px);
+    font-size: 13px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--ice-cyan);
+    box-shadow: 0 0 16px rgba(56, 189, 248, 0.18);
+}
+
+.jp-tag {
+    font-weight: 700;
+    color: var(--ice-white);
+}
+
+.divider-dot {
+    color: var(--ice-sky);
+    font-size: 10px;
+}
+
+.hud-code {
+    font-family: var(--font-display);
+    font-size: 11px;
+    color: #bae6fd;
+}
+
+.header h1 {
+    font-family: var(--font-display);
+    font-size: clamp(1.85rem, 3.8vw, 2.85rem);
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    line-height: 1.12;
+    margin-bottom: 10px;
+    background: linear-gradient(120deg, #ffffff 15%, #bae6fd 52%, #67e8f9 85%, #38bdf8 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    filter: drop-shadow(0 0 22px rgba(56, 189, 248, 0.45));
+}
+
+.header p {
+    font-size: 1.08rem;
+    font-weight: 600;
+    color: #cbd5e1;
+    letter-spacing: 0.02em;
+    max-width: 520px;
+}
+
+.hero-hud-pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 18px;
+}
+
+.hud-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 14px;
+    font-family: var(--font-display);
+    font-size: 11px;
+    letter-spacing: 0.09em;
+    border-radius: 4px;
+    background: rgba(6, 20, 46, 0.78);
+    border: 1px solid rgba(125, 211, 252, 0.3);
+    color: #e0f2fe;
+    backdrop-filter: blur(8px);
+}
+
+.hud-pill-primary {
+    border-color: rgba(103, 232, 249, 0.65);
+    color: var(--ice-cyan);
+    box-shadow: 0 0 16px rgba(56, 189, 248, 0.25);
+}
+
+.pulse-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #22d3ee;
+    box-shadow: 0 0 10px #22d3ee;
+    animation: cryoPulse 1.8s ease-in-out infinite;
+}
+
+.hero-frost-edge {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 2px;
+    background: linear-gradient(90deg, transparent, #38bdf8, #a5f3fc, #38bdf8, transparent);
+    box-shadow: 0 0 18px rgba(103, 232, 249, 0.75);
+}
+
+/* ==========================================================
+   MAIN CONTAINER & ANIME GLASS PANELS
+   ========================================================== */
+
+.container {
+    position: relative;
+    z-index: 2;
+    width: 92%;
+    max-width: 1080px;
+    margin: 34px auto 48px;
+}
+
+.panel {
+    position: relative;
+    background: var(--bg-surface);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    padding: 26px 28px;
+    margin-bottom: 26px;
+    border-radius: 14px;
+    border: 1px solid var(--frost-border);
+    box-shadow:
+        0 16px 42px rgba(2, 8, 22, 0.58),
+        inset 0 1px 0 rgba(224, 242, 254, 0.14);
+    overflow: hidden;
+    transition: transform 0.28s ease, border-color 0.28s ease, box-shadow 0.28s ease;
+}
+
+/* Glowing Anime HUD Corner Brackets */
+.panel::before,
+.panel::after {
+    content: "";
+    position: absolute;
+    width: 22px;
+    height: 22px;
+    pointer-events: none;
+    transition: width 0.25s ease, height 0.25s ease, opacity 0.25s ease;
+}
+
+.panel::before {
+    top: 8px;
+    left: 8px;
+    border-top: 2px solid var(--ice-cyan);
+    border-left: 2px solid var(--ice-cyan);
+    border-top-left-radius: 4px;
+    opacity: 0.75;
+}
+
+.panel::after {
+    bottom: 8px;
+    right: 8px;
+    border-bottom: 2px solid var(--ice-sky);
+    border-right: 2px solid var(--ice-sky);
+    border-bottom-right-radius: 4px;
+    opacity: 0.75;
+}
+
+.panel:hover {
+    border-color: rgba(103, 232, 249, 0.5);
+    box-shadow:
+        0 20px 48px rgba(2, 10, 28, 0.68),
+        0 0 28px rgba(56, 189, 248, 0.16),
+        inset 0 1px 0 rgba(224, 242, 254, 0.2);
+}
+
+.panel-hud-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 6px;
+    font-size: 11px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--ice-cyan);
+    opacity: 0.86;
+}
+
+.panel-code {
+    font-family: var(--font-display);
+}
+
+.panel-jp {
+    color: #93c5fd;
+    font-weight: 700;
+}
+
+.panel h2 {
+    font-family: var(--font-display);
+    font-size: 1.35rem;
+    letter-spacing: 0.05em;
+    color: var(--ice-white);
+    margin-bottom: 20px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid rgba(103, 232, 249, 0.2);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    text-shadow: 0 0 14px rgba(56, 189, 248, 0.35);
+}
+
+.panel h2::before {
+    content: "❖";
+    color: var(--ice-cyan);
+    font-size: 1rem;
+    filter: drop-shadow(0 0 8px var(--ice-cyan));
+}
+
+/* ==========================================================
+   CONTROLS, INPUTS & BUTTONS
+   ========================================================== */
+
+.controls-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 16px;
+    margin-bottom: 10px;
+}
+
+.form-group {
+    margin-bottom: 10px;
+}
+
+label {
+    display: block;
+    font-weight: 700;
+    font-size: 0.95rem;
+    letter-spacing: 0.04em;
+    color: #bae6fd;
+    margin-bottom: 7px;
+    text-transform: uppercase;
+}
+
+input,
+select {
+    width: 100%;
+    padding: 11px 14px;
+    background: rgba(4, 13, 30, 0.85);
+    color: var(--ice-white);
+    border: 1px solid rgba(103, 232, 249, 0.3);
+    border-radius: 8px;
+    font-family: var(--font-body);
+    font-size: 16px;
+    font-weight: 600;
+    transition: border-color 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
+    color-scheme: dark;
+}
+
+input:focus,
+select:focus {
+    outline: none;
+    border-color: var(--ice-cyan);
+    background: rgba(6, 20, 44, 0.95);
+    box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.2), 0 0 18px rgba(103, 232, 249, 0.28);
+}
+
+.action-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin: 10px 0 16px;
+}
+
+.action-bar-main {
+    margin-top: 20px;
+    margin-bottom: 6px;
+}
+
+button {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 9px;
+    border: none;
+    padding: 12px 24px;
+    cursor: pointer;
+    font-family: var(--font-display);
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--ice-white);
+    overflow: hidden;
+    transition: transform 0.2s ease, box-shadow 0.25s ease, filter 0.2s ease;
+    clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px);
+}
+
+button::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: -120%;
+    width: 80%;
+    height: 100%;
+    background: linear-gradient(110deg, transparent, rgba(255, 255, 255, 0.35), transparent);
+    transition: left 0.48s ease;
+    pointer-events: none;
+}
+
+button:hover::after {
+    left: 140%;
+}
+
+button:hover {
+    transform: translateY(-2px);
+}
+
+button:active {
+    transform: translateY(0) scale(0.98);
+}
+
+.btn-secondary {
+    background: linear-gradient(135deg, rgba(14, 116, 144, 0.45), rgba(30, 58, 138, 0.55));
+    border: 1px solid rgba(103, 232, 249, 0.55);
+    box-shadow: 0 4px 18px rgba(14, 165, 233, 0.2);
+}
+
+.btn-secondary:hover {
+    background: linear-gradient(135deg, rgba(14, 116, 144, 0.72), rgba(37, 99, 235, 0.72));
+    box-shadow: 0 0 24px rgba(103, 232, 249, 0.4);
+}
+
+.btn-primary {
+    background: linear-gradient(135deg, #0284c7 0%, #06b6d4 52%, #38bdf8 100%);
+    color: #031126;
+    box-shadow: 0 8px 28px rgba(6, 182, 212, 0.45), 0 0 20px rgba(103, 232, 249, 0.35);
+}
+
+.btn-primary:hover {
+    filter: brightness(1.08);
+    box-shadow: 0 10px 34px rgba(34, 211, 238, 0.65), 0 0 28px rgba(165, 243, 252, 0.55);
+}
+
+/* ==========================================================
+   PROCESS INPUT MODULES
+   ========================================================== */
+
+#processInputs {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(265px, 1fr));
+    gap: 14px;
+    margin-top: 8px;
+}
+
+.process-row {
+    position: relative;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    padding: 15px 16px 16px 20px;
+    background: var(--bg-card);
+    border: 1px solid rgba(125, 211, 252, 0.24);
+    border-radius: 10px;
+    overflow: hidden;
+    transition: transform 0.22s ease, border-color 0.22s ease, box-shadow 0.22s ease;
+    animation: cryoFadeUp 0.35s ease both;
+}
+
+.process-row::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: 4px;
+    background: var(--proc-accent, #38bdf8);
+    box-shadow: 0 0 14px var(--proc-accent, #38bdf8);
+}
+
+.process-row:hover {
+    transform: translateY(-2px);
+    border-color: rgba(165, 243, 252, 0.5);
+    box-shadow: 0 10px 26px rgba(2, 12, 32, 0.55);
+}
+
+.process-row:nth-child(6n + 1) { --proc-accent: #38bdf8; }
+.process-row:nth-child(6n + 2) { --proc-accent: #2dd4bf; }
+.process-row:nth-child(6n + 3) { --proc-accent: #c084fc; }
+.process-row:nth-child(6n + 4) { --proc-accent: #fbbf24; }
+.process-row:nth-child(6n + 5) { --proc-accent: #67e8f9; }
+.process-row:nth-child(6n + 6) { --proc-accent: #fb7185; }
+
+.process-row h3 {
+    grid-column: 1 / -1;
+    font-family: var(--font-display);
+    font-size: 0.96rem;
+    letter-spacing: 0.08em;
+    color: var(--ice-white);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding-bottom: 6px;
+    border-bottom: 1px dashed rgba(125, 211, 252, 0.2);
+}
+
+.process-row h3::after {
+    content: "CRYO UNIT";
+    font-size: 10px;
+    letter-spacing: 0.12em;
+    color: var(--proc-accent, #38bdf8);
+    padding: 2px 7px;
+    border-radius: 4px;
+    background: rgba(4, 15, 34, 0.75);
+    border: 1px solid rgba(125, 211, 252, 0.22);
+}
+
+.process-row label {
+    font-size: 12px;
+    color: #93c5fd;
+    margin-bottom: 5px;
+}
+
+.message {
+    color: #fda4af;
+    font-weight: 700;
+    margin-top: 12px;
+    letter-spacing: 0.02em;
+    text-shadow: 0 0 12px rgba(251, 113, 133, 0.45);
+}
+
+.message:not(:empty) {
+    padding: 10px 14px;
+    border-radius: 8px;
+    background: rgba(136, 19, 55, 0.35);
+    border: 1px solid rgba(251, 113, 133, 0.45);
+}
+
+.message.is-info:not(:empty) {
+    color: var(--ice-cyan);
+    text-shadow: 0 0 12px rgba(56, 189, 248, 0.45);
+    background: rgba(8, 47, 73, 0.52);
+    border-color: rgba(103, 232, 249, 0.5);
+}
+
+/* ==========================================================
+   EMPTY STATE
+   ========================================================== */
+
+.empty-cryo-state {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 18px 20px;
+    border-radius: 10px;
+    background: rgba(4, 15, 34, 0.56);
+    border: 1px dashed rgba(103, 232, 249, 0.28);
+    color: #94a3b8;
+    font-size: 1rem;
+}
+
+.crystal-glyph {
+    font-size: 1.3rem;
+    color: var(--ice-cyan);
+    filter: drop-shadow(0 0 8px rgba(103, 232, 249, 0.65));
+}
+
+/* ==========================================================
+   GANTT CHART — ICE CRYSTAL PRISM TIMELINE
+   ========================================================== */
+
+.gantt-container {
+    display: block;
+    overflow-x: auto;
+    padding: 18px 14px 14px;
+    min-height: 102px;
+    background: rgba(3, 11, 26, 0.65);
+    border-radius: 10px;
+    border: 1px solid rgba(103, 232, 249, 0.2);
+}
+
+.gantt-blocks {
+    display: flex;
+    align-items: stretch;
+    min-width: max-content;
+    gap: 3px;
+}
+
+.gantt-block {
+    position: relative;
+    min-width: 65px;
+    padding: 15px 10px;
+    text-align: center;
+    color: #ffffff;
+    font-family: var(--font-display);
+    font-size: 14px;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    border-radius: 6px;
+    border: 1px solid rgba(224, 242, 254, 0.55);
+    box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.5),
+        inset 0 -8px 14px rgba(2, 12, 32, 0.28),
+        0 6px 18px rgba(2, 132, 199, 0.3);
+    text-shadow: 0 1px 4px rgba(2, 8, 22, 0.75);
+    overflow: hidden;
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+    animation: cryoBlockIn 0.45s cubic-bezier(0.2, 0.9, 0.3, 1) both;
+}
+
+.gantt-block::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(135deg, rgba(255, 255, 255, 0.28) 0%, transparent 48%, rgba(255, 255, 255, 0.08) 100%);
+    pointer-events: none;
+}
+
+.gantt-block:hover {
+    transform: translateY(-3px) scale(1.02);
+    z-index: 3;
+    box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.75),
+        0 10px 26px rgba(56, 189, 248, 0.45);
+}
+
+.gantt-block.is-idle {
+    background: repeating-linear-gradient(
+        -45deg,
+        rgba(30, 41, 59, 0.85),
+        rgba(30, 41, 59, 0.85) 8px,
+        rgba(51, 65, 85, 0.85) 8px,
+        rgba(51, 65, 85, 0.85) 16px
+    ) !important;
+    color: #94a3b8;
+    border-color: rgba(148, 163, 184, 0.4);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
+}
+
+.gantt-time {
+    display: flex;
+    min-width: max-content;
+    font-family: var(--font-display);
+    font-size: 12px;
+    color: var(--ice-cyan);
+    margin-top: 9px;
+    padding-top: 6px;
+    border-top: 1px dashed rgba(103, 232, 249, 0.25);
+}
+
+.gantt-time span {
+    flex: 1 1 0%;
+    min-width: 65px;
+    text-align: left;
+    text-shadow: 0 0 8px rgba(56, 189, 248, 0.45);
+}
+
+.gantt-time .end-time {
+    flex: 0 0 30px;
+    min-width: 30px;
+    text-align: right;
+}
+
+/* ==========================================================
+   TABLES — RESULTS & HRN MATRIX
+   ========================================================== */
+
+#results {
+    overflow-x: auto;
+}
+
+table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 8px;
+    background: rgba(4, 14, 32, 0.72);
+    border-radius: 10px;
+    overflow: hidden;
+    border: 1px solid rgba(103, 232, 249, 0.25);
+    font-variant-numeric: tabular-nums;
+}
+
+th,
+td {
+    border: 1px solid rgba(103, 232, 249, 0.14);
+    padding: 12px 14px;
+    text-align: center;
+}
+
+th {
+    background: linear-gradient(90deg, rgba(14, 116, 144, 0.88), rgba(29, 78, 216, 0.82));
+    color: var(--ice-white);
+    font-family: var(--font-display);
+    font-size: 12px;
+    letter-spacing: 0.09em;
+    text-transform: uppercase;
+    text-shadow: 0 0 10px rgba(103, 232, 249, 0.45);
+}
+
+tbody tr {
+    transition: background 0.2s ease;
+}
+
+tbody tr:nth-child(even) {
+    background: rgba(12, 32, 66, 0.42);
+}
+
+tbody tr:hover {
+    background: rgba(56, 189, 248, 0.14);
+}
+
+td:first-child {
+    font-family: var(--font-display);
+    font-weight: 700;
+    color: var(--ice-cyan);
+}
+
+/* ==========================================================
+   AVERAGES — CRYO TELEMETRY STAT CARDS
+   ========================================================== */
+
+#averages:has(p) {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 16px;
+}
+
+#averages p {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 18px 20px;
+    border-radius: 12px;
+    background: linear-gradient(145deg, rgba(9, 27, 58, 0.88), rgba(4, 14, 34, 0.86));
+    border: 1px solid rgba(103, 232, 249, 0.32);
+    color: #93c5fd;
+    font-size: 0.92rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    box-shadow: inset 0 1px 0 rgba(224, 242, 254, 0.16), 0 8px 24px rgba(2, 10, 28, 0.45);
+    overflow: hidden;
+    animation: cryoFadeUp 0.4s ease both;
+}
+
+#averages p::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 3px;
+    background: linear-gradient(90deg, #0284c7, #67e8f9);
+}
+
+#averages p strong {
+    font-family: var(--font-display);
+    font-size: 1.9rem;
+    font-weight: 800;
+    color: var(--ice-white);
+    text-shadow: 0 0 18px rgba(103, 232, 249, 0.6);
+}
+
+.avg-formula {
+    font-size: 0.84rem;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    text-transform: none;
+    color: #bae6fd;
+    opacity: 0.9;
+}
+
+/* ==========================================================
+   PANDUAN RUMUS & RINCIAN HASIL
+   ========================================================== */
+
+.formula-guide-card {
+    margin-top: 18px;
+    padding: 16px 18px;
+    border-radius: 10px;
+    background: rgba(5, 16, 37, 0.8);
+    border: 1px solid rgba(103, 232, 249, 0.25);
+}
+
+.formula-guide-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 12px;
+    padding-bottom: 10px;
+    border-bottom: 1px dashed rgba(103, 232, 249, 0.22);
+}
+
+.guide-badge {
+    font-family: var(--font-display);
+    font-size: 11px;
+    letter-spacing: 0.1em;
+    color: var(--ice-cyan);
+}
+
+.formula-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.formula-chips code,
+.hrn-rule-note code,
+.hrn-reason-box code {
+    padding: 3px 8px;
+    border-radius: 5px;
+    background: rgba(14, 116, 144, 0.28);
+    border: 1px solid rgba(103, 232, 249, 0.28);
+    color: #e0f2fe;
+    font-family: var(--font-body);
+    font-size: 0.88rem;
+    font-weight: 700;
+}
+
+.calc-breakdown-list {
+    display: grid;
+    gap: 8px;
+}
+
+.calc-row-item {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 14px;
+    padding: 9px 12px;
+    border-radius: 7px;
+    background: rgba(9, 25, 54, 0.65);
+    border: 1px solid rgba(103, 232, 249, 0.14);
+    font-size: 0.95rem;
+    color: #cbd5e1;
+}
+
+.calc-row-item strong {
+    color: var(--ice-white);
+}
+
+.calc-row-item em {
+    font-style: normal;
+    color: #93c5fd;
+    font-size: 0.88rem;
+}
+
+.calc-pid {
+    font-family: var(--font-display);
+    font-weight: 700;
+    color: var(--ice-cyan);
+    min-width: 34px;
+}
+
+/* ==========================================================
+   HRN LOGS & GANTT EXPLANATION CARDS
+   ========================================================== */
+
+#ganttExplanation:not(:empty) {
+    margin-top: 20px;
+}
+
+.gantt-steps-card h3 {
+    font-family: var(--font-display);
+    font-size: 1.02rem;
+    letter-spacing: 0.08em;
+    color: var(--ice-cyan);
+    margin-bottom: 8px;
+    text-transform: uppercase;
+}
+
+.gantt-narrative-list {
+    margin: 12px 0 0 18px;
+    display: grid;
+    gap: 8px;
+    color: #e0f2fe;
+    font-size: 0.96rem;
+}
+
+.gantt-narrative-list li {
+    line-height: 1.55;
+}
+
+.step-num {
+    font-family: var(--font-display);
+    font-size: 0.85rem;
+    color: var(--ice-cyan);
+    margin-right: 4px;
+}
+
+.step-story {
+    margin: 6px 0 12px;
+    color: #dbeafe;
+    font-size: 0.96rem;
+    line-height: 1.6;
+}
+
+.step-story code {
+    padding: 2px 7px;
+    border-radius: 5px;
+    background: rgba(14, 116, 144, 0.28);
+    border: 1px solid rgba(103, 232, 249, 0.28);
+    color: #e0f2fe;
+    font-family: var(--font-body);
+    font-weight: 700;
+}
+
+#hrnLogs {
+    margin-top: 20px;
+}
+
+.hrn-cheat-sheet {
+    padding: 15px 18px;
+    border-radius: 10px;
+    background: linear-gradient(135deg, rgba(8, 30, 64, 0.85), rgba(6, 20, 44, 0.85));
+    border: 1px solid rgba(103, 232, 249, 0.34);
+    margin-bottom: 14px;
+}
+
+#hrnLogs h3 {
+    font-family: var(--font-display);
+    font-size: 1.05rem;
+    letter-spacing: 0.08em;
+    color: var(--ice-cyan);
+    margin-bottom: 8px;
+    text-transform: uppercase;
+}
+
+.hrn-rule-note {
+    font-size: 0.96rem;
+    color: #dbeafe;
+    line-height: 1.65;
+}
+
+.hrn-idle-note {
+    padding: 10px 12px;
+    margin-bottom: 12px;
+    border-radius: 7px;
+    background: rgba(51, 65, 85, 0.45);
+    border: 1px solid rgba(148, 163, 184, 0.42);
+    color: #e2e8f0;
+    font-size: 0.94rem;
+}
+
+.hrn-step-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 10px;
+}
+
+.hrn-step-exec {
+    font-family: var(--font-display);
+    font-size: 11px;
+    letter-spacing: 0.08em;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: rgba(6, 182, 212, 0.22);
+    border: 1px solid rgba(103, 232, 249, 0.5);
+    color: var(--ice-cyan);
+}
+
+.hrn-table-scroll {
+    width: 100%;
+    overflow-x: auto;
+}
+
+.hrn-table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 10px 0 12px;
+}
+
+.hrn-table th,
+.hrn-table td {
+    padding: 11px 12px;
+    border: 1px solid rgba(103, 232, 249, 0.16);
+    text-align: center;
+    white-space: nowrap;
+}
+
+.hrn-table th {
+    background: linear-gradient(90deg, rgba(14, 116, 144, 0.88), rgba(37, 99, 235, 0.82));
+    color: var(--ice-white);
+}
+
+.hrn-table tbody tr:nth-child(even) {
+    background: rgba(12, 32, 66, 0.42);
+}
+
+.hrn-table tbody tr.hrn-winner-row {
+    background: rgba(14, 165, 233, 0.22);
+    box-shadow: inset 3px 0 0 var(--ice-cyan);
+}
+
+.hrn-table tbody tr.hrn-winner-row td {
+    color: var(--ice-white);
+    font-weight: 700;
+}
+
+.hrn-log-card {
+    background: rgba(6, 19, 43, 0.78);
+    border: 1px solid rgba(103, 232, 249, 0.28);
+    border-left: 4px solid var(--ice-cyan);
+    border-radius: 10px;
+    padding: 16px 18px;
+    margin: 14px 0;
+    box-shadow: 0 8px 24px rgba(2, 10, 28, 0.42);
+    animation: cryoFadeUp 0.35s ease both;
+}
+
+.hrn-log-card h4 {
+    margin: 0;
+    font-family: var(--font-display);
+    font-size: 0.95rem;
+    letter-spacing: 0.05em;
+    color: var(--ice-white);
+}
+
+.hrn-reason-box {
+    padding: 12px 14px;
+    border-radius: 8px;
+    background: rgba(4, 15, 34, 0.75);
+    border: 1px solid rgba(103, 232, 249, 0.22);
+}
+
+.hrn-reason-box p {
+    margin-bottom: 10px;
+    font-weight: 600;
+    color: #e0f2fe;
+}
+
+.hrn-reason-box p strong {
+    color: var(--ice-cyan);
+}
+
+.hrn-gantt-progress {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    padding-top: 8px;
+    border-top: 1px dashed rgba(103, 232, 249, 0.2);
+}
+
+.progress-label {
+    font-family: var(--font-display);
+    font-size: 11px;
+    letter-spacing: 0.06em;
+    color: #93c5fd;
+}
+
+.progress-pills {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+}
+
+.step-pill {
+    padding: 3px 9px;
+    border-radius: 5px;
+    background: rgba(2, 132, 199, 0.35);
+    border: 1px solid rgba(103, 232, 249, 0.45);
+    color: var(--ice-white);
+    font-family: var(--font-display);
+    font-size: 11px;
+    font-weight: 700;
+}
+
+.step-pill.is-idle {
+    background: rgba(51, 65, 85, 0.55);
+    border-color: rgba(148, 163, 184, 0.45);
+    color: #cbd5e1;
+}
+
+.step-arrow {
+    color: var(--ice-cyan);
+    font-size: 12px;
+}
+
+/* ==========================================================
+   FOOTER
+   ========================================================== */
+
+footer {
+    position: relative;
+    z-index: 2;
+    text-align: center;
+    padding: 28px 18px 34px;
+    background: linear-gradient(180deg, rgba(3, 9, 22, 0.6), rgba(2, 6, 16, 0.96));
+    border-top: 1px solid rgba(103, 232, 249, 0.22);
+    color: #cbd5e1;
+}
+
+.footer-crystal-line {
+    font-size: 12px;
+    letter-spacing: 0.25em;
+    color: var(--ice-cyan);
+    margin-bottom: 8px;
+    opacity: 0.8;
+}
+
+footer p {
+    font-weight: 600;
+    letter-spacing: 0.04em;
+}
+
+.footer-sub {
+    display: inline-block;
+    margin-top: 4px;
+    font-family: var(--font-display);
+    font-size: 10px;
+    letter-spacing: 0.16em;
+    color: #64748b;
+}
+
+/* ==========================================================
+   MEDIA PEMBELAJARAN HRN (TABS, RUMUS, ALUR, LATIHAN)
+   ========================================================== */
+
+.learning-header-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 16px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid rgba(103, 232, 249, 0.2);
+}
+
+.learning-header-row h2 {
+    margin-bottom: 0;
+    padding-bottom: 0;
+    border-bottom: none;
+}
+
+.btn-mini {
+    padding: 8px 14px;
+    font-size: 11px;
+    letter-spacing: 0.06em;
+    background: rgba(14, 116, 144, 0.36);
+    border: 1px solid rgba(103, 232, 249, 0.45);
+    color: var(--ice-white);
+}
+
+.btn-mini:hover {
+    background: rgba(14, 116, 144, 0.68);
+    box-shadow: 0 0 18px rgba(103, 232, 249, 0.35);
+}
+
+.btn-preset {
+    background: linear-gradient(135deg, #0284c7, #06b6d4);
+    color: #031126;
+    border: none;
+    box-shadow: 0 4px 16px rgba(6, 182, 212, 0.35);
+}
+
+.btn-preset:hover {
+    filter: brightness(1.08);
+    box-shadow: 0 6px 22px rgba(34, 211, 238, 0.55);
+}
+
+.learning-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 18px;
+}
+
+.tab-btn {
+    padding: 10px 16px;
+    font-size: 12px;
+    background: rgba(6, 20, 44, 0.78);
+    border: 1px solid rgba(103, 232, 249, 0.28);
+    color: #bae6fd;
+}
+
+.tab-btn.is-active {
+    background: linear-gradient(135deg, #0284c7, #38bdf8);
+    color: #031126;
+    border-color: var(--ice-cyan);
+    box-shadow: 0 0 20px rgba(56, 189, 248, 0.45);
+}
+
+.tab-panel {
+    animation: cryoFadeUp 0.28s ease both;
+}
+
+.learn-callout {
+    padding: 16px 18px;
+    border-radius: 10px;
+    background: rgba(5, 18, 40, 0.8);
+    border: 1px solid rgba(103, 232, 249, 0.26);
+    border-left: 4px solid var(--ice-cyan);
+    margin-bottom: 16px;
+}
+
+.learn-callout h3 {
+    font-family: var(--font-display);
+    font-size: 1.02rem;
+    color: var(--ice-white);
+    margin-bottom: 8px;
+}
+
+.learn-callout p {
+    color: #dbeafe;
+    font-size: 0.98rem;
+}
+
+.learn-callout p + p {
+    margin-top: 8px;
+}
+
+.pros-cons-grid,
+.formula-grid,
+.quiz-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(270px, 1fr));
+    gap: 14px;
+}
+
+.learn-card {
+    padding: 16px 18px;
+    border-radius: 10px;
+    background: rgba(6, 19, 43, 0.76);
+    border: 1px solid rgba(103, 232, 249, 0.24);
+}
+
+.learn-card h4 {
+    font-family: var(--font-display);
+    font-size: 0.94rem;
+    letter-spacing: 0.05em;
+    color: var(--ice-cyan);
+    margin-bottom: 10px;
+}
+
+.learn-card p {
+    color: #cbd5e1;
+    font-size: 0.95rem;
+}
+
+.learn-card ul,
+.learn-steps-list {
+    margin-left: 18px;
+    display: grid;
+    gap: 7px;
+    color: #dbeafe;
+    font-size: 0.95rem;
+}
+
+.learn-pros {
+    border-top: 3px solid #2dd4bf;
+}
+
+.learn-cons {
+    border-top: 3px solid #fb7185;
+}
+
+.formula-tag {
+    display: inline-block;
+    font-family: var(--font-display);
+    font-size: 10px;
+    letter-spacing: 0.12em;
+    color: var(--ice-cyan);
+    margin-bottom: 10px;
+}
+
+.formula-box {
+    padding: 10px 14px;
+    margin-bottom: 10px;
+    border-radius: 8px;
+    background: rgba(4, 13, 30, 0.85);
+    border: 1px solid rgba(103, 232, 249, 0.25);
+    font-family: var(--font-display);
+    font-size: 0.95rem;
+    color: var(--ice-white);
+    text-align: center;
+}
+
+.formula-highlight {
+    border-color: var(--ice-cyan);
+    background: linear-gradient(135deg, rgba(14, 116, 144, 0.35), rgba(30, 58, 138, 0.35));
+    box-shadow: 0 0 18px rgba(56, 189, 248, 0.22);
+    font-size: 1.05rem;
+}
+
+.formula-desc {
+    margin-top: 10px;
+    font-size: 0.92rem;
+    color: #bae6fd;
+}
+
+.formula-list {
+    margin-left: 18px;
+    display: grid;
+    gap: 7px;
+    color: #e0f2fe;
+}
+
+.learn-card code,
+.learn-steps-list code,
+.quiz-answer code {
+    padding: 2px 7px;
+    border-radius: 5px;
+    background: rgba(14, 116, 144, 0.3);
+    border: 1px solid rgba(103, 232, 249, 0.28);
+    color: #e0f2fe;
+    font-family: var(--font-body);
+    font-weight: 700;
+}
+
+.learn-avg-box {
+    margin-top: 14px;
+}
+
+.avg-formula-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 14px;
+    color: #e0f2fe;
+    font-size: 0.96rem;
+}
+
+.avg-formula-row span {
+    padding: 8px 12px;
+    border-radius: 7px;
+    background: rgba(4, 13, 30, 0.72);
+    border: 1px solid rgba(103, 232, 249, 0.2);
+}
+
+.learn-steps-list {
+    padding: 16px 18px 16px 34px;
+    border-radius: 10px;
+    background: rgba(5, 18, 40, 0.78);
+    border: 1px solid rgba(103, 232, 249, 0.25);
+    margin-bottom: 14px;
+}
+
+.quiz-intro {
+    color: #bae6fd;
+    margin-bottom: 14px;
+    font-size: 0.96rem;
+}
+
+.quiz-card {
+    padding: 16px 18px;
+    border-radius: 10px;
+    background: rgba(6, 19, 43, 0.8);
+    border: 1px solid rgba(103, 232, 249, 0.3);
+}
+
+.quiz-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 12px;
+}
+
+.quiz-head h4 {
+    font-family: var(--font-display);
+    font-size: 0.94rem;
+    color: var(--ice-white);
+    margin-top: 4px;
+}
+
+.quiz-badge {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 4px;
+    font-family: var(--font-display);
+    font-size: 10px;
+    letter-spacing: 0.1em;
+    background: rgba(14, 165, 233, 0.24);
+    border: 1px solid rgba(103, 232, 249, 0.45);
+    color: var(--ice-cyan);
+}
+
+.quiz-badge-idle {
+    background: rgba(168, 85, 247, 0.22);
+    border-color: rgba(192, 132, 252, 0.5);
+    color: #e9d5ff;
+}
+
+.quiz-table {
+    margin: 4px 0 12px;
+}
+
+.quiz-table th,
+.quiz-table td {
+    padding: 8px 10px;
+    font-size: 0.92rem;
+}
+
+.quiz-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.quiz-answer {
+    margin-top: 12px;
+    padding: 13px 15px;
+    border-radius: 8px;
+    background: rgba(4, 14, 32, 0.88);
+    border: 1px solid rgba(103, 232, 249, 0.3);
+    color: #dbeafe;
+    font-size: 0.92rem;
+    animation: cryoFadeUp 0.25s ease both;
+}
+
+.quiz-answer ul {
+    margin: 8px 0 8px 18px;
+    display: grid;
+    gap: 5px;
+}
+
+.quiz-avg-line {
+    padding-top: 8px;
+    border-top: 1px dashed rgba(103, 232, 249, 0.24);
+    color: var(--ice-white);
+}
+
+.quiz-generator-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 14px;
+}
+
+.quiz-workspace {
+    border-color: rgba(103, 232, 249, 0.36);
+}
+
+.quiz-answer-sheet {
+    margin: 14px 0 16px;
+    padding: 15px 16px;
+    border-radius: 10px;
+    background: rgba(4, 14, 32, 0.72);
+    border: 1px solid rgba(103, 232, 249, 0.24);
+}
+
+.quiz-answer-sheet h5 {
+    font-family: var(--font-display);
+    font-size: 0.88rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--ice-cyan);
+    margin-bottom: 12px;
+}
+
+.quiz-order-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(125px, 1fr));
+    gap: 10px;
+    margin-bottom: 14px;
+}
+
+.quiz-order-slot {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+}
+
+.quiz-order-slot label,
+.quiz-field label {
+    font-size: 11px;
+    letter-spacing: 0.07em;
+    color: #93c5fd;
+    margin-bottom: 0;
+}
+
+.quiz-order-slot select,
+.quiz-field input {
+    padding: 9px 10px;
+    font-size: 14px;
+}
+
+.quiz-avg-inputs {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 12px;
+}
+
+.quiz-field {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.field-status {
+    min-height: 18px;
+    font-size: 12px;
+    font-weight: 700;
+}
+
+.field-status.is-correct {
+    color: #5eead4;
+}
+
+.field-status.is-wrong {
+    color: #fda4af;
+}
+
+.is-input-correct {
+    border-color: #2dd4bf !important;
+    box-shadow: 0 0 12px rgba(45, 212, 191, 0.32) !important;
+}
+
+.is-input-wrong {
+    border-color: #fb7185 !important;
+    box-shadow: 0 0 12px rgba(251, 113, 133, 0.32) !important;
+}
+
+.btn-quiz-check {
+    padding: 10px 18px;
+    font-size: 12px;
+}
+
+.quiz-feedback {
+    margin-top: 14px;
+    padding: 13px 16px;
+    border-radius: 9px;
+    border: 1px solid rgba(103, 232, 249, 0.35);
+    background: rgba(8, 30, 62, 0.8);
+    color: var(--ice-white);
+    font-size: 0.96rem;
+    animation: cryoFadeUp 0.25s ease both;
+}
+
+.quiz-feedback.is-perfect {
+    border-color: rgba(45, 212, 191, 0.7);
+    background: rgba(13, 60, 68, 0.65);
+    box-shadow: 0 0 22px rgba(45, 212, 191, 0.22);
+}
+
+.quiz-feedback.is-partial {
+    border-color: rgba(56, 189, 248, 0.55);
+}
+
+.quiz-feedback.is-error {
+    border-color: rgba(251, 113, 133, 0.6);
+    background: rgba(105, 20, 48, 0.45);
+}
+
+/* ==========================================================
+   ANIMATIONS & RESPONSIVE
+   ========================================================== */
+
+@keyframes spinMagic {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(360deg); }
+}
+
+@keyframes auroraDrift {
+    0% { transform: translate(0, 0) scale(1); }
+    100% { transform: translate(3%, -3%) scale(1.06); }
+}
+
+@keyframes cryoPulse {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.45; transform: scale(0.8); }
+}
+
+@keyframes cryoFadeUp {
+    from {
+        opacity: 0;
+        transform: translateY(10px);
     }
-
-    message.textContent = "";
-    message.classList.remove("is-info");
-    processInputs.innerHTML = "";
-
-    for (let i = 0; i < count; i++) {
-        const row = document.createElement("div");
-        row.className = "process-row";
-
-        row.innerHTML = `
-            <h3>Proses P${i + 1}</h3>
-
-            <div>
-                <label>Arrival Time (AT)</label>
-                <input type="number" class="at"
-                       min="0" step="1" value="${i}">
-            </div>
-
-            <div>
-                <label>Burst Time (BT)</label>
-                <input type="number" class="bt"
-                       min="1" step="1" value="${i + 3}">
-            </div>
-        `;
-
-        processInputs.appendChild(row);
+    to {
+        opacity: 1;
+        transform: translateY(0);
     }
 }
 
-// ==========================================
-// 2. MENGAMBIL DATA PROSES
-// ==========================================
-
-function getProcesses() {
-    const atInputs = document.querySelectorAll(".at");
-    const btInputs = document.querySelectorAll(".bt");
-
-    const processes = [];
-
-    for (let i = 0; i < atInputs.length; i++) {
-        const at = Number(atInputs[i].value);
-        const bt = Number(btInputs[i].value);
-
-        if (
-            atInputs[i].value.trim() === "" ||
-            btInputs[i].value.trim() === "" ||
-            !Number.isInteger(at) ||
-            !Number.isInteger(bt) ||
-            at < 0 ||
-            bt <= 0
-        ) {
-            throw new Error(
-                `Data P${i + 1} tidak valid. AT harus 0 atau lebih dan BT harus lebih dari 0.`
-            );
-        }
-
-        processes.push({
-            id: `P${i + 1}`,
-            at: at,
-            bt: bt,
-            remaining: bt,
-            firstStart: null,
-            ct: 0,
-            order: i
-        });
+@keyframes cryoBlockIn {
+    from {
+        opacity: 0;
+        transform: translateY(8px) scaleX(0.92);
     }
-
-    return processes;
-}
-
-// ==========================================
-// 3. MENAMBAHKAN SEGMENT GANTT CHART
-// ==========================================
-
-function addSegment(chart, id, start, end) {
-    if (end <= start) return;
-
-    const last = chart[chart.length - 1];
-
-    // Gabungkan proses yang sama dan berurutan
-    if (last && last.id === id && last.end === start) {
-        last.end = end;
-    } else {
-        chart.push({
-            id: id,
-            start: start,
-            end: end
-        });
+    to {
+        opacity: 1;
+        transform: translateY(0) scaleX(1);
     }
 }
 
-// ==========================================
-// 4. ALGORITMA FCFS
-// ==========================================
-
-function runFCFS(processes) {
-    const chart = [];
-    let time = 0;
-
-    const queue = [...processes].sort(
-        (a, b) => a.at - b.at || a.order - b.order
-    );
-
-    for (const p of queue) {
-        if (time < p.at) {
-            addSegment(chart, "Idle", time, p.at);
-            time = p.at;
-        }
-
-        p.firstStart = time;
-
-        const start = time;
-        time += p.bt;
-
-        addSegment(chart, p.id, start, time);
-        p.ct = time;
+@media (max-width: 768px) {
+    .header {
+        min-height: 240px;
+        background:
+            linear-gradient(180deg, rgba(3, 10, 24, 0.72) 0%, rgba(4, 13, 32, 0.92) 70%),
+            url("ice-anime-bg.jpg") 75% 15% / cover no-repeat;
     }
 
-    return chart;
-}
-
-// ==========================================
-// 5. ALGORITMA SJF NON-PREEMPTIVE
-// ==========================================
-
-function runSJF(processes) {
-    const chart = [];
-    let time = 0;
-    let completed = 0;
-
-    while (completed < processes.length) {
-        const available = processes
-            .filter(p => p.at <= time && p.ct === 0)
-            .sort(
-                (a, b) =>
-                    a.bt - b.bt ||
-                    a.at - b.at ||
-                    a.order - b.order
-            );
-
-        if (available.length === 0) {
-            const nextArrival = Math.min(
-                ...processes
-                    .filter(p => p.ct === 0)
-                    .map(p => p.at)
-            );
-
-            addSegment(chart, "Idle", time, nextArrival);
-            time = nextArrival;
-            continue;
-        }
-
-        const p = available[0];
-
-        p.firstStart = time;
-
-        const start = time;
-        time += p.bt;
-
-        addSegment(chart, p.id, start, time);
-        p.ct = time;
-        completed++;
-    }
-
-    return chart;
-}
-
-// ==========================================
-// 6. ALGORITMA SRTF PREEMPTIVE
-// ==========================================
-
-function runSRTF(processes) {
-    const chart = [];
-    let time = 0;
-    let completed = 0;
-
-    while (completed < processes.length) {
-        const available = processes
-            .filter(p => p.at <= time && p.remaining > 0)
-            .sort(
-                (a, b) =>
-                    a.remaining - b.remaining ||
-                    a.at - b.at ||
-                    a.order - b.order
-            );
-
-        if (available.length === 0) {
-            const nextArrival = Math.min(
-                ...processes
-                    .filter(p => p.remaining > 0)
-                    .map(p => p.at)
-            );
-
-            addSegment(chart, "Idle", time, nextArrival);
-            time = nextArrival;
-            continue;
-        }
-
-        const p = available[0];
-
-        if (p.firstStart === null) {
-            p.firstStart = time;
-        }
-
-        addSegment(chart, p.id, time, time + 1);
-
-        p.remaining--;
-        time++;
-
-        if (p.remaining === 0) {
-            p.ct = time;
-            completed++;
-        }
-    }
-
-    return chart;
-}
-
-// ==========================================
-// 7. ALGORITMA ROUND ROBIN
-// ==========================================
-
-function runRR(processes, tq) {
-    const chart = [];
-    const queue = [];
-
-    const sorted = [...processes].sort(
-        (a, b) => a.at - b.at || a.order - b.order
-    );
-
-    let time = 0;
-    let index = 0;
-    let completed = 0;
-
-    while (completed < processes.length) {
-
-        // Masukkan proses yang sudah tiba
-        while (
-            index < sorted.length &&
-            sorted[index].at <= time
-        ) {
-            queue.push(sorted[index]);
-            index++;
-        }
-
-        // Jika antrean kosong, CPU Idle
-        if (queue.length === 0) {
-            const nextArrival = sorted[index].at;
-
-            addSegment(chart, "Idle", time, nextArrival);
-            time = nextArrival;
-            continue;
-        }
-
-        const p = queue.shift();
-
-        if (p.firstStart === null) {
-            p.firstStart = time;
-        }
-
-        const duration = Math.min(tq, p.remaining);
-        const start = time;
-
-        time += duration;
-        p.remaining -= duration;
-
-        addSegment(chart, p.id, start, time);
-
-        // Masukkan proses baru yang tiba selama eksekusi
-        while (
-            index < sorted.length &&
-            sorted[index].at <= time
-        ) {
-            queue.push(sorted[index]);
-            index++;
-        }
-
-        if (p.remaining > 0) {
-            // Proses yang belum selesai kembali ke antrean
-            queue.push(p);
-        } else {
-            p.ct = time;
-            completed++;
-        }
-    }
-
-    return chart;
-}
-
-// ==========================================
-// 8. ALGORITMA HRN (NON-PREEMPTIVE)
-//    Response Ratio = (Waiting Time + Burst Time) / Burst Time
-//    Proses dengan RR tertinggi dijalankan lebih dulu.
-// ==========================================
-
-function runHRN(processes, logs) {
-    const chart = [];
-    let time = 0;
-    let completed = 0;
-    let pendingIdle = null;
-
-    while (completed < processes.length) {
-
-        // Proses yang sudah tiba dan belum selesai
-        const ready = processes.filter(
-            p => p.at <= time && p.remaining > 0
-        );
-
-        // Jika belum ada yang tiba, CPU Idle
-        if (ready.length === 0) {
-            const nextArrival = Math.min(
-                ...processes
-                    .filter(p => p.remaining > 0)
-                    .map(p => p.at)
-            );
-
-            addSegment(chart, "Idle", time, nextArrival);
-            pendingIdle = {
-                start: pendingIdle ? pendingIdle.start : time,
-                end: nextArrival
-            };
-            time = nextArrival;
-            continue;
-        }
-
-        // Hitung Response Ratio tiap kandidat
-        const candidates = ready.map(p => {
-            const waiting = time - p.at;
-            const ratio = (waiting + p.bt) / p.bt;
-
-            return { p, waiting, ratio };
-        });
-
-        // Pilih RR tertinggi; jika sama, AT lebih awal, lalu urutan input
-        candidates.sort((a, b) => {
-            if (Math.abs(a.ratio - b.ratio) > 1e-9) {
-                return b.ratio - a.ratio;
-            }
-
-            return a.p.at - b.p.at || a.p.order - b.p.order;
-        });
-
-        const top = candidates[0];
-        const selected = top.p;
-
-        let reason = "";
-        if (candidates.length === 1) {
-            reason = `${selected.id} adalah satu-satunya proses yang sudah tiba pada waktu t = ${time} (AT = ${selected.at}), sehingga langsung dipilih dengan RR = ${top.ratio.toFixed(2)}.`;
-        } else {
-            const second = candidates[1];
-            const isTie = Math.abs(top.ratio - second.ratio) <= 1e-9;
-            if (!isTie) {
-                const others = candidates
-                    .slice(1)
-                    .map(c => `${c.p.id}: ${c.ratio.toFixed(2)}`)
-                    .join(", ");
-                reason = `${selected.id} memiliki nilai RR tertinggi (${top.ratio.toFixed(2)}) dibandingkan kandidat lain (${others}).`;
-            } else if (selected.at !== second.p.at) {
-                reason = `${selected.id} memiliki RR tertinggi (${top.ratio.toFixed(2)}) yang seri dengan ${second.p.id}, lalu menang karena Arrival Time lebih awal (AT = ${selected.at} < ${second.p.at}).`;
-            } else {
-                reason = `${selected.id} memiliki RR tertinggi (${top.ratio.toFixed(2)}) dan AT yang sama dengan ${second.p.id}, lalu menang berdasarkan urutan input lebih awal.`;
-            }
-        }
-
-        // Non-preemptive: jalan sampai selesai
-        selected.firstStart = time;
-
-        const start = time;
-        time += selected.bt;
-
-        addSegment(chart, selected.id, start, time);
-
-        // Simpan langkah perhitungan lengkap untuk ditampilkan
-        logs.push({
-            time: start,
-            start: start,
-            end: time,
-            bt: selected.bt,
-            selected: selected.id,
-            idleBefore: pendingIdle,
-            reason: reason,
-            ganttSnapshot: chart.map(seg => ({ ...seg })),
-            candidates: candidates.map(c => ({
-                id: c.p.id,
-                at: c.p.at,
-                waiting: c.waiting,
-                bt: c.p.bt,
-                ratio: c.ratio
-            }))
-        });
-
-        pendingIdle = null;
-        selected.remaining = 0;
-        selected.ct = time;
-        completed++;
-    }
-
-    return chart;
-}
-
-// ==========================================
-// 9. MENGHITUNG CT, TAT, WT, DAN RT
-// ==========================================
-
-function calculateMetrics(processes) {
-    for (const p of processes) {
-        p.tat = p.ct - p.at;
-        p.wt = p.tat - p.bt;
-        p.rt = p.firstStart - p.at;
+    .hero-magic-circle {
+        width: 180px;
+        height: 180px;
+        left: -30px;
     }
 }
 
-// ==========================================
-// 10. MENAMPILKAN GANTT CHART
-// ==========================================
-
-function displayGantt(chart) {
-    ganttChart.innerHTML = "";
-
-    const blocks = document.createElement("div");
-    blocks.className = "gantt-blocks";
-
-    const times = document.createElement("div");
-    times.className = "gantt-time";
-
-    chart.forEach((segment, index) => {
-        const duration = segment.end - segment.start;
-
-        const block = document.createElement("div");
-        block.className = "gantt-block";
-        block.style.flex = `${duration} 1 0%`;
-        block.style.animationDelay = `${Math.min(index * 45, 500)}ms`;
-
-        if (segment.id === "Idle") {
-            block.classList.add("is-idle");
-        } else {
-            block.style.background =
-                colors[Number(segment.id.slice(1)) - 1];
-        }
-
-        block.textContent = segment.id;
-        blocks.appendChild(block);
-
-        const timeLabel = document.createElement("span");
-        timeLabel.textContent = segment.start;
-        timeLabel.style.flex = `${duration} 1 0%`;
-        times.appendChild(timeLabel);
-    });
-
-    if (chart.length > 0) {
-        const endLabel = document.createElement("span");
-        endLabel.textContent = chart[chart.length - 1].end;
-        endLabel.className = "end-time";
-        times.appendChild(endLabel);
+@media (max-width: 600px) {
+    .container {
+        width: 94%;
+        margin-top: 22px;
     }
 
-    ganttChart.appendChild(blocks);
-    ganttChart.appendChild(times);
-}
-
-// ==========================================
-// 11. MENAMPILKAN TABEL HASIL
-// ==========================================
-
-function displayGanttExplanation(chart, selected, processes, tq) {
-    if (!ganttExplanation) return;
-    if (selected === "hrn" || !chart || chart.length === 0) {
-        ganttExplanation.innerHTML = "";
-        return;
+    .panel {
+        padding: 18px 16px;
     }
 
-    const procMap = Object.fromEntries(processes.map(p => [p.id, p]));
-    const ruleSummary = {
-        fcfs: "FCFS (First Come First Served) menjalankan proses sesuai urutan waktu kedatangan (AT) paling awal secara penuh (non-preemptive).",
-        sjf: "SJF (Shortest Job First) memilih proses dengan Burst Time (BT) paling kecil di antara proses yang sudah datang, lalu menjalankannya sampai selesai (non-preemptive).",
-        srtf: "SRTF (Shortest Remaining Time First) selalu memilih proses dengan sisa waktu (remaining time) paling kecil dan dapat menyela proses lain jika ada proses baru yang lebih singkat (preemptive).",
-        rr: `Round Robin (Time Quantum = ${tq}) membagi giliran eksekusi CPU maksimal ${tq} satuan waktu per proses secara bergantian.`
-    };
-
-    let itemsHtml = "";
-    chart.forEach((seg, idx) => {
-        const dur = seg.end - seg.start;
-        let desc = "";
-        if (seg.id === "Idle") {
-            desc = `Pada detik <strong>${seg.start} → ${seg.end}</strong>, belum ada proses yang datang sehingga CPU berada dalam kondisi <strong>Idle</strong> selama ${dur} satuan waktu.`;
-        } else {
-            const p = procMap[seg.id];
-            if (selected === "fcfs") {
-                desc = `<strong>${seg.id}</strong> (AT = ${p.at}, BT = ${p.bt}) giliran tiba berikutnya, sehingga jalan penuh dari detik <strong>${seg.start} → ${seg.end}</strong>.`;
-            } else if (selected === "sjf") {
-                desc = `Pada detik <strong>${seg.start}</strong>, <strong>${seg.id}</strong> dipilih karena memiliki BT terkecil (${p.bt}) di antara proses yang sudah tiba, lalu jalan penuh <strong>${seg.start} → ${seg.end}</strong>.`;
-            } else if (selected === "srtf") {
-                desc = `Pada detik <strong>${seg.start} → ${seg.end}</strong>, CPU mengeksekusi <strong>${seg.id}</strong> selama ${dur} satuan waktu karena memiliki sisa waktu paling kecil saat itu.`;
-            } else {
-                desc = `<strong>${seg.id}</strong> mendapat giliran antrean Round Robin pada detik <strong>${seg.start} → ${seg.end}</strong> (${dur} satuan waktu).`;
-            }
-        }
-        itemsHtml += `<li><span class="step-num">Langkah ${idx + 1}:</span> ${desc}</li>`;
-    });
-
-    ganttExplanation.innerHTML = `
-        <div class="hrn-cheat-sheet gantt-steps-card">
-            <h3>Kenapa Gantt Chart Terbentuk Seperti Ini?</h3>
-            <p class="hrn-rule-note">${ruleSummary[selected] || ""}</p>
-            <ol class="gantt-narrative-list">${itemsHtml}</ol>
-        </div>
-    `;
-}
-
-function displayResults(processes) {
-    let html = `
-        <table>
-            <thead>
-                <tr>
-                    <th>Proses</th>
-                    <th>AT</th>
-                    <th>BT</th>
-                    <th>CT</th>
-                    <th>TAT</th>
-                    <th>WT</th>
-                    <th>RT</th>
-                </tr>
-            </thead>
-            <tbody>
-    `;
-
-    let breakdownHtml = "";
-
-    for (const p of processes) {
-        html += `
-            <tr>
-                <td>${p.id}</td>
-                <td>${p.at}</td>
-                <td>${p.bt}</td>
-                <td>${p.ct}</td>
-                <td>${p.tat}</td>
-                <td>${p.wt}</td>
-                <td>${p.rt}</td>
-            </tr>
-        `;
-
-        breakdownHtml += `
-            <div class="calc-row-item">
-                <span class="calc-pid">${p.id}</span>
-                <span><strong>CT</strong> = <strong>${p.ct}</strong> <em>(selesai di t = ${p.ct} pada Gantt Chart)</em></span>
-                <span><strong>TAT</strong> = CT - AT = ${p.ct} - ${p.at} = <strong>${p.tat}</strong></span>
-                <span><strong>WT</strong> = TAT - BT = ${p.tat} - ${p.bt} = <strong>${p.wt}</strong></span>
-                <span><strong>RT</strong> = First Start - AT = ${p.firstStart} - ${p.at} = <strong>${p.rt}</strong></span>
-            </div>
-        `;
+    #processInputs {
+        grid-template-columns: 1fr;
     }
 
-    html += `
-            </tbody>
-        </table>
-        <div class="formula-guide-card">
-            <div class="formula-guide-header">
-                <span class="guide-badge">PENJELASAN ASAL ANGKA HASIL PERHITUNGAN</span>
-                <span class="formula-chips">
-                    <code>CT = Waktu Selesai di Gantt Chart</code>
-                    <code>TAT = CT - AT</code>
-                    <code>WT = TAT - BT</code>
-                    <code>RT = Mulai Pertama - AT</code>
-                </span>
-            </div>
-            <div class="calc-breakdown-list">
-                ${breakdownHtml}
-            </div>
-        </div>
-    `;
-    results.innerHTML = html;
-}
-
-// ==========================================
-// 12. MENAMPILKAN RATA-RATA
-// ==========================================
-
-function displayAverages(processes) {
-    const tatList = processes.map(p => p.tat);
-    const wtList = processes.map(p => p.wt);
-    const rtList = processes.map(p => p.rt);
-
-    const totalTAT = tatList.reduce((sum, v) => sum + v, 0);
-    const totalWT = wtList.reduce((sum, v) => sum + v, 0);
-    const totalRT = rtList.reduce((sum, v) => sum + v, 0);
-
-    const count = processes.length;
-    const avgTAT = (totalTAT / count).toFixed(2);
-    const avgWT = (totalWT / count).toFixed(2);
-    const avgRT = (totalRT / count).toFixed(2);
-
-    averages.innerHTML = `
-        <p>Average Turnaround Time
-            <strong>${avgTAT}</strong>
-            <small class="avg-formula">Semua nilai TAT dijumlahkan (${tatList.join(" + ")} = ${totalTAT}), lalu dibagi ${count} proses = ${avgTAT}</small>
-        </p>
-
-        <p>Average Waiting Time
-            <strong>${avgWT}</strong>
-            <small class="avg-formula">Semua nilai WT dijumlahkan (${wtList.join(" + ")} = ${totalWT}), lalu dibagi ${count} proses = ${avgWT}</small>
-        </p>
-
-        <p>Average Response Time
-            <strong>${avgRT}</strong>
-            <small class="avg-formula">Semua nilai RT dijumlahkan (${rtList.join(" + ")}) = ${totalRT}, lalu dibagi ${count} proses = ${avgRT}</small>
-        </p>
-    `;
-}
-
-// ==========================================
-// 13. MENAMPILKAN LOG PERHITUNGAN HRN
-// ==========================================
-
-function displayHRNLogs(logs) {
-    if (!logs || logs.length === 0) {
-        hrnLogs.innerHTML = "";
-        return;
+    .pros-cons-grid,
+    .formula-grid,
+    .quiz-grid {
+        grid-template-columns: 1fr;
     }
 
-    let html = `
-        <div class="hrn-cheat-sheet">
-            <h3>Langkah Gantt Chart & Perhitungan HRN</h3>
-            <p class="hrn-rule-note">
-                <strong>Cara kerja HRN (Non-Preemptive):</strong>
-                Satu proses jalan dulu penuh sampai selesai. Setelah selesai, cek proses yang sudah datang lalu hitung
-                <code>WT = waktu sekarang - AT</code> dan
-                <code>RR = (WT + BT) / BT</code>.
-                Proses dengan <strong>RR tertinggi</strong> dipilih ke Gantt Chart berikutnya.
-            </p>
-        </div>
-    `;
+    .tab-btn {
+        width: 100%;
+    }
 
-    logs.forEach((log, i) => {
-        const idleNotice = log.idleBefore
-            ? `<div class="hrn-idle-note">❄ <strong>CPU Idle [${log.idleBefore.start} → ${log.idleBefore.end}]:</strong> Tidak ada proses yang tiba pada t = ${log.idleBefore.start}, sehingga CPU menunggu hingga t = ${log.idleBefore.end}.</div>`
-            : "";
+    .process-row {
+        grid-template-columns: 1fr;
+    }
 
-        const candidateNames = log.candidates.map(c => c.id).join(", ");
-        let stepStory = "";
-        if (i === 0) {
-            stepStory = log.candidates.length === 1
-                ? `Pada detik ke-<strong>${log.time}</strong>, baru proses <strong>${log.selected}</strong> yang sudah datang (AT = ${log.candidates[0].at}, BT = ${log.bt}).`
-                : `Pada detik ke-<strong>${log.time}</strong>, ada ${log.candidates.length} proses yang sudah datang (${candidateNames}). Sekarang kita hitung RR-nya:`;
-        } else {
-            const prev = logs[i - 1];
-            stepStory = log.candidates.length === 1
-                ? `Begitu <strong>${prev.selected}</strong> selesai di detik <strong>${log.time}</strong>, proses yang tersisa tinggal <strong>${log.selected}</strong>.`
-                : `Begitu <strong>${prev.selected}</strong> selesai di detik <strong>${log.time}</strong>, ${log.candidates.length} proses lainnya (${candidateNames}) sudah datang. Sekarang baru kita hitung Waiting Time (<code>${log.time} - AT</code>) dan Response Ratio-nya:`;
-        }
+    table {
+        font-size: 13px;
+    }
 
-        const ganttTrackPills = log.ganttSnapshot
-            .map(seg => {
-                const cls = seg.id === "Idle" ? "step-pill is-idle" : "step-pill";
-                return `<span class="${cls}">${seg.id} [${seg.start}–${seg.end}]</span>`;
-            })
-            .join(`<span class="step-arrow">→</span>`);
-
-        html += `
-            <div class="hrn-log-card">
-                ${idleNotice}
-                <div class="hrn-step-head">
-                    <h4>Langkah ${i + 1} — Evaluasi pada Waktu t = ${log.time}</h4>
-                    <span class="hrn-step-exec">Eksekusi: ${log.selected} (${log.start} → ${log.end})</span>
-                </div>
-                <p class="step-story">${stepStory}</p>
-                <div class="hrn-table-scroll">
-                    <table class="hrn-table">
-                        <thead>
-                            <tr>
-                                <th>Proses</th>
-                                <th>AT</th>
-                                <th>WT = t - AT</th>
-                                <th>BT</th>
-                                <th>Perhitungan RR = (WT + BT) / BT</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-        `;
-
-        for (const c of log.candidates) {
-            const isWinner = c.id === log.selected;
-            html += `
-                <tr class="${isWinner ? "hrn-winner-row" : ""}">
-                    <td>${c.id}${isWinner ? " ★" : ""}</td>
-                    <td>${c.at}</td>
-                    <td>${log.time} - ${c.at} = <strong>${c.waiting}</strong></td>
-                    <td>${c.bt}</td>
-                    <td>(${c.waiting} + ${c.bt}) / ${c.bt} = <strong>${c.ratio.toFixed(2)}</strong></td>
-                </tr>
-            `;
-        }
-
-        html += `
-                        </tbody>
-                    </table>
-                </div>
-                <div class="hrn-reason-box">
-                    <p><strong>Kenapa ${log.selected} duluan?</strong> ${log.reason} Karena HRN non-preemptive, <strong>${log.selected}</strong> jalan penuh dari detik <code>${log.start} → ${log.end}</code>.</p>
-                    <div class="hrn-gantt-progress">
-                        <span class="progress-label">Gantt Chart s/d Langkah ${i + 1}:</span>
-                        <div class="progress-pills">${ganttTrackPills}</div>
-                    </div>
-                </div>
-            </div>
-        `;
-    });
-
-    hrnLogs.innerHTML = html;
-}
-
-// ==========================================
-// 14. MENJALANKAN PERHITUNGAN
-// ==========================================
-
-function calculateScheduling() {
-    try {
-        message.textContent = "";
-        message.classList.remove("is-info");
-        hrnLogs.innerHTML = "";
-        if (ganttExplanation) ganttExplanation.innerHTML = "";
-
-        const processes = getProcesses();
-        const selected = algorithm.value;
-
-        let chart = [];
-        let tqUsed = null;
-
-        if (selected === "fcfs") {
-            chart = runFCFS(processes);
-        } else if (selected === "sjf") {
-            chart = runSJF(processes);
-        } else if (selected === "srtf") {
-            chart = runSRTF(processes);
-        } else if (selected === "hrn") {
-            const logs = [];
-            chart = runHRN(processes, logs);
-            displayHRNLogs(logs);
-        } else if (selected === "rr") {
-            const tq = Number(quantum.value);
-
-            if (
-                quantum.value.trim() === "" ||
-                !Number.isInteger(tq) ||
-                tq <= 0
-            ) {
-                throw new Error("Time Quantum harus bilangan bulat lebih dari 0.");
-            }
-
-            tqUsed = tq;
-            chart = runRR(processes, tq);
-        }
-
-        calculateMetrics(processes);
-
-        displayGantt(chart);
-        displayGanttExplanation(chart, selected, processes, tqUsed);
-        displayResults(processes);
-        displayAverages(processes);
-
-    } catch (error) {
-        message.textContent = error.message;
+    th,
+    td {
+        padding: 9px 7px;
     }
 }
-
-// ==========================================
-// 15. EVENT LISTENER
-// ==========================================
-
-function updateAlgoBadge() {
-    if (!algoBadge) return;
-    const label = algoLabels[algorithm.value] || "MODE: ACTIVE";
-    algoBadge.innerHTML = `<span class="pulse-dot"></span>${label}`;
-}
-
-generateBtn.addEventListener("click", (e) => {
-    generateInputs();
-    if (window.spawnCryoBurst) {
-        const rect = generateBtn.getBoundingClientRect();
-        window.spawnCryoBurst(
-            e.clientX || rect.left + rect.width / 2,
-            e.clientY || rect.top + rect.height / 2,
-            14
-        );
-    }
-});
-
-calculateBtn.addEventListener("click", (e) => {
-    calculateScheduling();
-    if (window.spawnCryoBurst) {
-        const rect = calculateBtn.getBoundingClientRect();
-        window.spawnCryoBurst(
-            e.clientX || rect.left + rect.width / 2,
-            e.clientY || rect.top + rect.height / 2,
-            24
-        );
-    }
-});
-
-algorithm.addEventListener("change", () => {
-    quantumGroup.hidden = algorithm.value !== "rr";
-    updateAlgoBadge();
-});
-
-// Input awal otomatis ditampilkan
-updateAlgoBadge();
-generateInputs();
-
-// ==========================================
-// 15B. MEDIA PEMBELAJARAN HRN (TAB, LATIHAN ACAK & PENILAIAN)
-// ==========================================
-
-(function initLearningMedia() {
-    const toggleBtn = document.getElementById("toggleLearningBtn");
-    const learningBody = document.getElementById("learningBody");
-    const tabBtns = document.querySelectorAll(".tab-btn");
-    const tabPanels = document.querySelectorAll(".tab-panel");
-
-    const quizRandNoIdleBtn = document.getElementById("quizRandNoIdle");
-    const quizRandIdleBtn = document.getElementById("quizRandIdle");
-    const quizPreset1Btn = document.getElementById("quizPreset1");
-    const quizPreset2Btn = document.getElementById("quizPreset2");
-    const loadQuizToSimBtn = document.getElementById("loadQuizToSimBtn");
-    const checkQuizBtn = document.getElementById("checkQuizBtn");
-    const resetQuizBtn = document.getElementById("resetQuizBtn");
-    const toggleQuizSolutionBtn = document.getElementById("toggleQuizSolutionBtn");
-
-    const quizModeBadge = document.getElementById("quizModeBadge");
-    const quizProblemTitle = document.getElementById("quizProblemTitle");
-    const quizTableContainer = document.getElementById("quizTableContainer");
-    const quizOrderGrid = document.getElementById("quizOrderGrid");
-    const quizAvgTatInput = document.getElementById("quizAvgTatInput");
-    const quizAvgWtInput = document.getElementById("quizAvgWtInput");
-    const quizAvgTatStatus = document.getElementById("quizAvgTatStatus");
-    const quizAvgWtStatus = document.getElementById("quizAvgWtStatus");
-    const quizFeedback = document.getElementById("quizFeedback");
-    const quizSolutionBox = document.getElementById("quizSolutionBox");
-
-    const fixedPresets = {
-        latihan1: {
-            badge: "SOAL TETAP 1 • TANPA IDLE",
-            isIdleMode: false,
-            title: "Latihan HRN 6 Proses — Kasus Standar (Ada Tie-Breaker RR)",
-            items: [
-                { at: 0, bt: 4 },
-                { at: 1, bt: 2 },
-                { at: 2, bt: 5 },
-                { at: 3, bt: 1 },
-                { at: 4, bt: 4 },
-                { at: 5, bt: 2 }
-            ]
-        },
-        latihan2: {
-            badge: "SOAL TETAP 2 • ADA IDLE",
-            isIdleMode: true,
-            title: "Latihan HRN 6 Proses — Kasus AT Acak & CPU Idle",
-            items: [
-                { at: 3, bt: 4 },
-                { at: 0, bt: 1 },
-                { at: 5, bt: 5 },
-                { at: 4, bt: 2 },
-                { at: 15, bt: 2 },
-                { at: 10, bt: 3 }
-            ]
-        }
-    };
-
-    let currentQuiz = null;
-    let currentSolution = null;
-    let randomCounter = 0;
-
-    function randInt(min, max) {
-        return Math.floor(Math.random() * (max - min + 1)) + min;
-    }
-
-    function solveQuizItems(items) {
-        const procs = items.map((x, idx) => ({
-            id: `P${idx + 1}`,
-            at: x.at,
-            bt: x.bt,
-            remaining: x.bt,
-            firstStart: null,
-            ct: 0,
-            order: idx
-        }));
-        const logs = [];
-        const chart = runHRN(procs, logs);
-        calculateMetrics(procs);
-
-        const n = procs.length;
-        const totalTAT = procs.reduce((sum, p) => sum + p.tat, 0);
-        const totalWT = procs.reduce((sum, p) => sum + p.wt, 0);
-        const totalRT = procs.reduce((sum, p) => sum + p.rt, 0);
-
-        return {
-            chart,
-            logs,
-            processes: procs,
-            order: logs.map((l) => l.selected),
-            hasIdle: chart.some((seg) => seg.id === "Idle"),
-            totalTAT,
-            totalWT,
-            totalRT,
-            avgTAT: totalTAT / n,
-            avgWT: totalWT / n,
-            avgRT: totalRT / n
-        };
-    }
-
-    function generateRandomProblem(wantIdle) {
-        randomCounter++;
-        for (let attempt = 0; attempt < 40; attempt++) {
-            let items = [];
-            if (!wantIdle) {
-                const ats = [1, 2, 3, 4, 5].sort(() => Math.random() - 0.5);
-                items = [
-                    { at: 0, bt: randInt(3, 6) },
-                    ...ats.map((at) => ({ at, bt: randInt(1, 6) }))
-                ];
-            } else {
-                const earlyBt = randInt(1, 2);
-                const afterIdle = earlyBt + randInt(1, 3);
-                const rawAts = [
-                    0,
-                    afterIdle,
-                    afterIdle + randInt(1, 2),
-                    afterIdle + randInt(2, 4),
-                    afterIdle + randInt(5, 8),
-                    afterIdle + randInt(9, 13)
-                ];
-                // Acak posisi proses selain P2 atau acak seluruh urutan P1..P6
-                const paired = rawAts.map((at, idx) => ({
-                    at,
-                    bt: idx === 0 ? earlyBt : randInt(1, 6)
-                }));
-                items = paired.sort(() => Math.random() - 0.5);
-            }
-
-            const sol = solveQuizItems(items);
-            if (sol.hasIdle === wantIdle) {
-                return {
-                    badge: wantIdle
-                        ? `SOAL ACAK #${randomCounter} • ADA IDLE`
-                        : `SOAL ACAK #${randomCounter} • TANPA IDLE`,
-                    isIdleMode: wantIdle,
-                    title: wantIdle
-                        ? "Latihan Acak 6 Proses — Ada Jeda CPU Idle & AT Acak"
-                        : "Latihan Acak 6 Proses — Tanpa CPU Idle",
-                    items
-                };
-            }
-        }
-
-        return wantIdle ? fixedPresets.latihan2 : fixedPresets.latihan1;
-    }
-
-    function clearQuizFeedback() {
-        if (quizFeedback) {
-            quizFeedback.hidden = true;
-            quizFeedback.className = "quiz-feedback";
-            quizFeedback.innerHTML = "";
-        }
-        document.querySelectorAll(".quiz-order-select").forEach((sel) => {
-            sel.classList.remove("is-input-correct", "is-input-wrong");
-        });
-        document.querySelectorAll(".quiz-slot-status").forEach((st) => {
-            st.textContent = "";
-            st.className = "field-status quiz-slot-status";
-        });
-        [quizAvgTatInput, quizAvgWtInput].forEach((inp) => {
-            if (inp) inp.classList.remove("is-input-correct", "is-input-wrong");
-        });
-        [quizAvgTatStatus, quizAvgWtStatus].forEach((st) => {
-            if (st) {
-                st.textContent = "";
-                st.className = "field-status";
-            }
-        });
-    }
-
-    function renderSolutionBox(sol) {
-        if (!quizSolutionBox) return;
-        const ganttStr = sol.chart.map((c) => `${c.id}[${c.start}-${c.end}]`).join(" | ");
-        const stepLines = sol.logs
-            .map((l, idx) => {
-                const idleTxt = l.idleBefore
-                    ? `<li><strong>t = ${l.idleBefore.start} → ${l.idleBefore.end} (CPU Idle):</strong> Belum ada proses tiba.</li>`
-                    : "";
-                const candTxt = l.candidates
-                    .map((c) => `${c.id}=${c.ratio.toFixed(2)}`)
-                    .join(", ");
-                return `${idleTxt}<li><strong>Langkah ${idx + 1} (t = ${l.time}):</strong> ${candTxt} → pilih <strong>${l.selected}</strong> (<code>${l.start} → ${l.end}</code>)</li>`;
-            })
-            .join("");
-
-        quizSolutionBox.innerHTML = `
-            <p><strong>Gantt Chart:</strong> <code>${ganttStr}</code></p>
-            <p><strong>Urutan Eksekusi:</strong> <code>${sol.order.join(" → ")}</code></p>
-            <ul>${stepLines}</ul>
-            <p class="quiz-avg-line">
-                <strong>Rata-rata:</strong>
-                Avg TAT = <code>${sol.totalTAT} / 6 = ${sol.avgTAT.toFixed(2)}</code> |
-                Avg WT = <code>${sol.totalWT} / 6 = ${sol.avgWT.toFixed(2)}</code> |
-                Avg RT = <code>${sol.avgRT.toFixed(2)}</code>
-            </p>
-        `;
-    }
-
-    function renderQuizProblem(problem) {
-        currentQuiz = problem;
-        currentSolution = solveQuizItems(problem.items);
-
-        if (quizModeBadge) {
-            quizModeBadge.textContent = problem.badge;
-            quizModeBadge.classList.toggle("quiz-badge-idle", Boolean(problem.isIdleMode));
-        }
-        if (quizProblemTitle) {
-            quizProblemTitle.textContent = problem.title;
-        }
-
-        if (quizTableContainer) {
-            const heads = problem.items.map((_, i) => `<th>P${i + 1}</th>`).join("");
-            const ats = problem.items.map((x) => `<td>${x.at}</td>`).join("");
-            const bts = problem.items.map((x) => `<td>${x.bt}</td>`).join("");
-            quizTableContainer.innerHTML = `
-                <table class="quiz-table">
-                    <thead>
-                        <tr><th>Proses</th>${heads}</tr>
-                    </thead>
-                    <tbody>
-                        <tr><td><strong>AT</strong></td>${ats}</tr>
-                        <tr><td><strong>BT</strong></td>${bts}</tr>
-                    </tbody>
-                </table>
-            `;
-        }
-
-        if (quizOrderGrid) {
-            const options = problem.items
-                .map((_, i) => `<option value="P${i + 1}">P${i + 1}</option>`)
-                .join("");
-            quizOrderGrid.innerHTML = problem.items
-                .map(
-                    (_, i) => `
-                    <div class="quiz-order-slot">
-                        <label for="quizOrder${i}">Urutan Ke-${i + 1}</label>
-                        <select id="quizOrder${i}" class="quiz-order-select" data-slot="${i}">
-                            <option value="">-- Pilih --</option>
-                            ${options}
-                        </select>
-                        <span class="field-status quiz-slot-status" id="quizSlotStatus${i}"></span>
-                    </div>
-                `
-                )
-                .join("");
-        }
-
-        if (quizAvgTatInput) quizAvgTatInput.value = "";
-        if (quizAvgWtInput) quizAvgWtInput.value = "";
-        clearQuizFeedback();
-
-        renderSolutionBox(currentSolution);
-        if (quizSolutionBox) quizSolutionBox.hidden = true;
-        if (toggleQuizSolutionBtn) {
-            toggleQuizSolutionBtn.setAttribute("aria-expanded", "false");
-            toggleQuizSolutionBtn.textContent = "❄ Lihat Kunci Jawaban";
-        }
-    }
-
-    function resetQuizInputs() {
-        document.querySelectorAll(".quiz-order-select").forEach((sel) => {
-            sel.value = "";
-        });
-        if (quizAvgTatInput) quizAvgTatInput.value = "";
-        if (quizAvgWtInput) quizAvgWtInput.value = "";
-        clearQuizFeedback();
-    }
-
-    function checkQuizAnswers(e) {
-        if (!currentSolution) return;
-        clearQuizFeedback();
-
-        const selects = Array.from(document.querySelectorAll(".quiz-order-select"));
-        let score = 0;
-        const totalQuestions = selects.length + 2;
-        let hasEmpty = false;
-
-        selects.forEach((sel, idx) => {
-            const expected = currentSolution.order[idx];
-            const statusEl = document.getElementById(`quizSlotStatus${idx}`);
-            if (!sel.value) {
-                hasEmpty = true;
-                sel.classList.add("is-input-wrong");
-                if (statusEl) {
-                    statusEl.classList.add("is-wrong");
-                    statusEl.textContent = "Belum dipilih";
-                }
-            } else if (sel.value === expected) {
-                score++;
-                sel.classList.add("is-input-correct");
-                if (statusEl) {
-                    statusEl.classList.add("is-correct");
-                    statusEl.textContent = "✔ Benar";
-                }
-            } else {
-                sel.classList.add("is-input-wrong");
-                if (statusEl) {
-                    statusEl.classList.add("is-wrong");
-                    statusEl.textContent = `✘ Seharusnya ${expected}`;
-                }
-            }
-        });
-
-        const checkNumeric = (inputEl, statusEl, expectedVal) => {
-            if (!inputEl) return;
-            const raw = inputEl.value.trim();
-            const parsed = Number(raw);
-            if (raw === "" || Number.isNaN(parsed)) {
-                hasEmpty = true;
-                inputEl.classList.add("is-input-wrong");
-                if (statusEl) {
-                    statusEl.classList.add("is-wrong");
-                    statusEl.textContent = "Belum diisi";
-                }
-            } else if (Math.abs(parsed - expectedVal) <= 0.02) {
-                score++;
-                inputEl.classList.add("is-input-correct");
-                if (statusEl) {
-                    statusEl.classList.add("is-correct");
-                    statusEl.textContent = `✔ Tepat (${expectedVal.toFixed(2)})`;
-                }
-            } else {
-                inputEl.classList.add("is-input-wrong");
-                if (statusEl) {
-                    statusEl.classList.add("is-wrong");
-                    statusEl.textContent = `✘ Seharusnya ${expectedVal.toFixed(2)}`;
-                }
-            }
-        };
-
-        checkNumeric(quizAvgTatInput, quizAvgTatStatus, currentSolution.avgTAT);
-        checkNumeric(quizAvgWtInput, quizAvgWtStatus, currentSolution.avgWT);
-
-        if (quizFeedback) {
-            const pct = Math.round((score / totalQuestions) * 100);
-            quizFeedback.hidden = false;
-            if (score === totalQuestions) {
-                quizFeedback.classList.add("is-perfect");
-                quizFeedback.innerHTML = `<strong>🏆 Skor ${score}/${totalQuestions} (${pct}%): SEMPURNA!</strong> Semua urutan eksekusi HRN serta Average TAT &amp; WT benar semua!`;
-                if (window.spawnCryoBurst) {
-                    const rect = checkQuizBtn.getBoundingClientRect();
-                    window.spawnCryoBurst(
-                        (e && e.clientX) || rect.left + rect.width / 2,
-                        (e && e.clientY) || rect.top + rect.height / 2,
-                        28
-                    );
-                }
-            } else if (hasEmpty && score === 0) {
-                quizFeedback.classList.add("is-error");
-                quizFeedback.innerHTML = `<strong>⚠ Lengkapi dulu isiannya!</strong> Pilih urutan <code>P1</code>–<code>P6</code> dan isi perkiraan Average TAT &amp; WT, lalu cek lagi.`;
-            } else {
-                quizFeedback.classList.add("is-partial");
-                quizFeedback.innerHTML = `<strong>❄ Skor ${score}/${totalQuestions} (${pct}%)</strong> — Kotak merah menunjukkan jawaban yang masih perlu dikoreksi. Klik <strong>Lihat Kunci Jawaban</strong> atau <strong>Isi Soal Ini ke Simulator</strong> untuk melihat pembahasan lengkapnya.`;
-            }
-        }
-    }
-
-    if (toggleBtn && learningBody) {
-        toggleBtn.addEventListener("click", () => {
-            const willHide = !learningBody.hidden;
-            learningBody.hidden = willHide;
-            toggleBtn.setAttribute("aria-expanded", String(!willHide));
-            toggleBtn.innerHTML = `<span>${willHide ? "Tampilkan Materi" : "Sembunyikan Materi"}</span>`;
-        });
-    }
-
-    tabBtns.forEach((btn) => {
-        btn.addEventListener("click", () => {
-            const targetName = btn.dataset.tab;
-            tabBtns.forEach((b) => {
-                const active = b === btn;
-                b.classList.toggle("is-active", active);
-                b.setAttribute("aria-selected", String(active));
-            });
-            tabPanels.forEach((panel) => {
-                const active = panel.id === `tab-${targetName}`;
-                panel.classList.toggle("is-active", active);
-                panel.hidden = !active;
-            });
-        });
-    });
-
-    if (quizRandNoIdleBtn) {
-        quizRandNoIdleBtn.addEventListener("click", () => renderQuizProblem(generateRandomProblem(false)));
-    }
-    if (quizRandIdleBtn) {
-        quizRandIdleBtn.addEventListener("click", () => renderQuizProblem(generateRandomProblem(true)));
-    }
-    if (quizPreset1Btn) {
-        quizPreset1Btn.addEventListener("click", () => renderQuizProblem(fixedPresets.latihan1));
-    }
-    if (quizPreset2Btn) {
-        quizPreset2Btn.addEventListener("click", () => renderQuizProblem(fixedPresets.latihan2));
-    }
-    if (checkQuizBtn) {
-        checkQuizBtn.addEventListener("click", checkQuizAnswers);
-    }
-    if (resetQuizBtn) {
-        resetQuizBtn.addEventListener("click", resetQuizInputs);
-    }
-    if (toggleQuizSolutionBtn && quizSolutionBox) {
-        toggleQuizSolutionBtn.addEventListener("click", () => {
-            const willShow = quizSolutionBox.hidden;
-            quizSolutionBox.hidden = !willShow;
-            toggleQuizSolutionBtn.setAttribute("aria-expanded", String(willShow));
-            toggleQuizSolutionBtn.textContent = willShow
-                ? "❄ Sembunyikan Kunci Jawaban"
-                : "❄ Lihat Kunci Jawaban";
-        });
-    }
-    if (loadQuizToSimBtn) {
-        loadQuizToSimBtn.addEventListener("click", (e) => {
-            if (!currentQuiz) return;
-
-            algorithm.value = "hrn";
-            quantumGroup.hidden = true;
-            updateAlgoBadge();
-
-            processCount.value = String(currentQuiz.items.length);
-            generateInputs();
-
-            const atInputs = document.querySelectorAll(".at");
-            const btInputs = document.querySelectorAll(".bt");
-            currentQuiz.items.forEach((item, idx) => {
-                if (atInputs[idx]) atInputs[idx].value = String(item.at);
-                if (btInputs[idx]) btInputs[idx].value = String(item.bt);
-            });
-
-            message.classList.add("is-info");
-            message.textContent = `${currentQuiz.badge} berhasil diisikan ke input! Klik "Hitung Penjadwalan" untuk melihat Gantt Chart & pembahasannya.`;
-
-            const inputPanel = document.getElementById("inputPanel");
-            if (inputPanel && typeof inputPanel.scrollIntoView === "function") {
-                inputPanel.scrollIntoView({ behavior: "smooth", block: "start" });
-            }
-
-            if (window.spawnCryoBurst) {
-                const rect = loadQuizToSimBtn.getBoundingClientRect();
-                window.spawnCryoBurst(
-                    (e && e.clientX) || rect.left + rect.width / 2,
-                    (e && e.clientY) || rect.top + rect.height / 2,
-                    18
-                );
-            }
-        });
-    }
-
-    // Muat soal latihan awal
-    renderQuizProblem(fixedPresets.latihan1);
-})();
-
-// ==========================================
-// 16. CRYO-ANIME ICE PARTICLE ENGINE
-// ==========================================
-
-(function initIceCanvas() {
-    const canvas = document.getElementById("iceCanvas");
-    if (!canvas) return;
-
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return;
-
-    const prefersReducedMotion = window.matchMedia(
-        "(prefers-reduced-motion: reduce)"
-    ).matches;
-
-    let width = (canvas.width = window.innerWidth);
-    let height = (canvas.height = window.innerHeight);
-
-    const flakes = [];
-    const shards = [];
-    const bursts = [];
-
-    function resize() {
-        width = canvas.width = window.innerWidth;
-        height = canvas.height = window.innerHeight;
-    }
-
-    window.addEventListener("resize", resize);
-
-    function createFlake(randomY = false) {
-        return {
-            x: Math.random() * width,
-            y: randomY ? Math.random() * height : -12,
-            r: 1.2 + Math.random() * 2.8,
-            vy: 0.45 + Math.random() * 1.15,
-            vx: (Math.random() - 0.5) * 0.5,
-            alpha: 0.25 + Math.random() * 0.65,
-            sway: Math.random() * Math.PI * 2,
-            isCrystal: Math.random() > 0.78
-        };
-    }
-
-    function createShard(randomY = false) {
-        return {
-            x: Math.random() * width,
-            y: randomY ? Math.random() * height : height + 20,
-            size: 5 + Math.random() * 8,
-            vy: -(0.22 + Math.random() * 0.48),
-            vx: (Math.random() - 0.5) * 0.28,
-            angle: Math.random() * Math.PI * 2,
-            spin: (Math.random() - 0.5) * 0.014,
-            alpha: 0.14 + Math.random() * 0.24
-        };
-    }
-
-    const flakeCount = prefersReducedMotion ? 24 : Math.min(72, Math.floor(width / 18));
-    const shardCount = prefersReducedMotion ? 6 : 16;
-
-    for (let i = 0; i < flakeCount; i++) flakes.push(createFlake(true));
-    for (let i = 0; i < shardCount; i++) shards.push(createShard(true));
-
-    function spawnCryoBurst(x, y, count = 16) {
-        if (prefersReducedMotion) return;
-        for (let i = 0; i < count; i++) {
-            const angle = (Math.PI * 2 * i) / count + Math.random() * 0.4;
-            const speed = 1.6 + Math.random() * 3.8;
-            bursts.push({
-                x,
-                y,
-                vx: Math.cos(angle) * speed,
-                vy: Math.sin(angle) * speed,
-                size: 2 + Math.random() * 4,
-                life: 1,
-                decay: 0.02 + Math.random() * 0.02,
-                angle: Math.random() * Math.PI
-            });
-        }
-    }
-
-    window.spawnCryoBurst = spawnCryoBurst;
-
-    let lastTrail = 0;
-    window.addEventListener("mousemove", (e) => {
-        if (prefersReducedMotion) return;
-        const now = performance.now();
-        if (now - lastTrail < 38) return;
-        lastTrail = now;
-
-        bursts.push({
-            x: e.clientX + (Math.random() - 0.5) * 10,
-            y: e.clientY + (Math.random() - 0.5) * 10,
-            vx: (Math.random() - 0.5) * 0.7,
-            vy: 0.35 + Math.random() * 0.8,
-            size: 1.8 + Math.random() * 2.5,
-            life: 0.85,
-            decay: 0.03,
-            angle: Math.random() * Math.PI
-        });
-    });
-
-    function drawDiamond(x, y, size, angle, alpha, fillStyle) {
-        ctx.save();
-        ctx.translate(x, y);
-        ctx.rotate(angle);
-        ctx.globalAlpha = alpha;
-        ctx.beginPath();
-        ctx.moveTo(0, -size);
-        ctx.lineTo(size * 0.58, 0);
-        ctx.lineTo(0, size);
-        ctx.lineTo(-size * 0.58, 0);
-        ctx.closePath();
-        ctx.fillStyle = fillStyle;
-        ctx.fill();
-        ctx.strokeStyle = "rgba(224, 242, 254, 0.7)";
-        ctx.lineWidth = 0.8;
-        ctx.stroke();
-        ctx.restore();
-    }
-
-    function drawSnowStar(x, y, r, alpha) {
-        ctx.save();
-        ctx.translate(x, y);
-        ctx.globalAlpha = alpha;
-        ctx.strokeStyle = "#bae6fd";
-        ctx.lineWidth = 1;
-        for (let i = 0; i < 3; i++) {
-            ctx.rotate(Math.PI / 3);
-            ctx.beginPath();
-            ctx.moveTo(-r * 1.6, 0);
-            ctx.lineTo(r * 1.6, 0);
-            ctx.stroke();
-        }
-        ctx.restore();
-    }
-
-    function tick() {
-        ctx.clearRect(0, 0, width, height);
-
-        for (const f of flakes) {
-            if (!prefersReducedMotion) {
-                f.sway += 0.015;
-                f.y += f.vy;
-                f.x += f.vx + Math.sin(f.sway) * 0.25;
-            }
-
-            if (f.y > height + 14) {
-                f.y = -10;
-                f.x = Math.random() * width;
-            }
-            if (f.x > width + 14) f.x = -10;
-            if (f.x < -14) f.x = width + 10;
-
-            if (f.isCrystal) {
-                drawSnowStar(f.x, f.y, f.r, f.alpha);
-            } else {
-                ctx.beginPath();
-                ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
-                ctx.fillStyle = `rgba(186, 230, 253, ${f.alpha})`;
-                ctx.fill();
-            }
-        }
-
-        for (const s of shards) {
-            if (!prefersReducedMotion) {
-                s.y += s.vy;
-                s.x += s.vx;
-                s.angle += s.spin;
-            }
-
-            if (s.y < -25) {
-                s.y = height + 25;
-                s.x = Math.random() * width;
-            }
-
-            drawDiamond(
-                s.x,
-                s.y,
-                s.size,
-                s.angle,
-                s.alpha,
-                "rgba(103, 232, 249, 0.25)"
-            );
-        }
-
-        for (let i = bursts.length - 1; i >= 0; i--) {
-            const b = bursts[i];
-            b.x += b.vx;
-            b.y += b.vy;
-            b.life -= b.decay;
-            b.angle += 0.06;
-
-            if (b.life <= 0) {
-                bursts.splice(i, 1);
-                continue;
-            }
-
-            drawDiamond(
-                b.x,
-                b.y,
-                b.size,
-                b.angle,
-                b.life,
-                "rgba(165, 243, 252, 0.85)"
-            );
-        }
-
-        if (!prefersReducedMotion) {
-            requestAnimationFrame(tick);
-        }
-    }
-
-    tick();
-})();
