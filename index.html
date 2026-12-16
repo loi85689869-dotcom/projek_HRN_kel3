@@ -56,8 +56,229 @@
 
     <main class="container">
 
+        <!-- Media Pembelajaran HRN -->
+        <section class="panel panel-learning" id="learningPanel">
+            <div class="panel-hud-bar">
+                <span class="panel-code">SYS.00 // LEARNING MODULE</span>
+                <span class="panel-jp">学習モジュール • HRN</span>
+            </div>
+
+            <div class="learning-header-row">
+                <h2>Media Pembelajaran HRN</h2>
+                <button type="button" id="toggleLearningBtn" class="btn-mini" aria-expanded="true">
+                    <span>Sembunyikan Materi</span>
+                </button>
+            </div>
+
+            <div id="learningBody" class="learning-body">
+                <div class="learning-tabs" role="tablist" aria-label="Materi Pembelajaran HRN">
+                    <button type="button" class="tab-btn is-active" data-tab="pengertian" role="tab" aria-selected="true">
+                        1. Pengertian &amp; Sifat
+                    </button>
+                    <button type="button" class="tab-btn" data-tab="rumus" role="tab" aria-selected="false">
+                        2. Rumus Lengkap
+                    </button>
+                    <button type="button" class="tab-btn" data-tab="alur" role="tab" aria-selected="false">
+                        3. Alur Langkah Kerja
+                    </button>
+                    <button type="button" class="tab-btn" data-tab="latihan" role="tab" aria-selected="false">
+                        4. Latihan Soal (6 Proses)
+                    </button>
+                </div>
+
+                <!-- Tab 1: Pengertian & Sifat HRN -->
+                <div class="tab-panel is-active" id="tab-pengertian" role="tabpanel">
+                    <div class="learn-callout">
+                        <h3>Apa itu HRN (Highest Response Ratio Next)?</h3>
+                        <p>
+                            <strong>HRN</strong> adalah algoritma penjadwalan CPU yang bersifat
+                            <strong>Non-Preemptive</strong> — artinya begitu sebuah proses terpilih dan masuk ke CPU,
+                            proses tersebut akan <strong>dijalankan penuh sampai selesai</strong> tanpa disela di tengah jalan.
+                        </p>
+                        <p>
+                            HRN dibuat untuk menjembatani kelemahan <strong>FCFS</strong> (proses pendek harus antre lama di belakang proses panjang / <em>convoy effect</em>)
+                            dan <strong>SJF</strong> (proses berdurasi panjang bisa mengalami <em>starvation</em> karena terus-terusan kalah oleh proses pendek yang baru datang).
+                            Di HRN, semakin lama sebuah proses menunggu, nilai <strong>Waiting Time (WT)</strong> terus naik sehingga <strong>Response Ratio (RR)</strong>-nya ikut membesar dan pasti mendapat giliran CPU.
+                        </p>
+                    </div>
+
+                    <div class="pros-cons-grid">
+                        <div class="learn-card learn-pros">
+                            <h4>❄ Kelebihan HRN</h4>
+                            <ul>
+                                <li>Mencegah terjadinya <strong>starvation</strong> pada proses dengan <em>Burst Time</em> besar.</li>
+                                <li>Lebih adil dibanding FCFS &amp; SJF karena mempertimbangkan <strong>lama menunggu</strong> sekaligus <strong>lama eksekusi</strong>.</li>
+                                <li>Memberikan rata-rata <em>Waiting Time</em> yang relatif baik.</li>
+                            </ul>
+                        </div>
+                        <div class="learn-card learn-cons">
+                            <h4>⚡ Kekurangan HRN</h4>
+                            <ul>
+                                <li>Membutuhkan informasi perkiraan <strong>Burst Time (BT)</strong> sebelum proses dijalankan.</li>
+                                <li>Harus menghitung ulang <em>Response Ratio</em> setiap kali satu proses selesai sehingga <em>overhead</em> komputasi lebih tinggi.</li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Tab 2: Rumus Lengkap -->
+                <div class="tab-panel" id="tab-rumus" role="tabpanel" hidden>
+                    <div class="formula-grid">
+                        <div class="learn-card">
+                            <span class="formula-tag">PRIORITAS HRN (TIAP LANGKAH)</span>
+                            <div class="formula-box">WT<sub>sementara</sub> = Waktu Saat Ini (t) − AT</div>
+                            <div class="formula-box formula-highlight">RR = (WT + BT) / BT</div>
+                            <p class="formula-desc">
+                                Proses dengan nilai <strong>RR tertinggi</strong> dipilih masuk ke Gantt Chart berikutnya.
+                                Rumus ini juga setara dengan <code>1 + (WT / BT)</code>.
+                            </p>
+                        </div>
+
+                        <div class="learn-card">
+                            <span class="formula-tag">METRIK HASIL AKHIR</span>
+                            <ul class="formula-list">
+                                <li><strong>CT</strong> (<em>Completion Time</em>): Waktu selesai proses pada Gantt Chart.</li>
+                                <li><strong>TAT</strong> (<em>Turnaround Time</em>): <code>CT − AT</code></li>
+                                <li><strong>WT</strong> (<em>Waiting Time</em>): <code>TAT − BT</code></li>
+                                <li><strong>RT</strong> (<em>Response Time</em>): <code>Waktu Mulai Pertama − AT</code></li>
+                            </ul>
+                            <p class="formula-desc">
+                                Karena HRN bersifat <em>non-preemptive</em>, nilai <strong>RT selalu sama dengan WT</strong>.
+                            </p>
+                        </div>
+                    </div>
+
+                    <div class="learn-card learn-avg-box">
+                        <span class="formula-tag">RATA-RATA PERHITUNGAN</span>
+                        <div class="avg-formula-row">
+                            <span><strong>Average TAT</strong> = ΣTAT / Jumlah Proses</span>
+                            <span><strong>Average WT</strong> = ΣWT / Jumlah Proses</span>
+                            <span><strong>Average RT</strong> = ΣRT / Jumlah Proses</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Tab 3: Alur Langkah Kerja -->
+                <div class="tab-panel" id="tab-alur" role="tabpanel" hidden>
+                    <ol class="learn-steps-list">
+                        <li>
+                            <strong>Mulai dari waktu <code>t = 0</code>:</strong>
+                            Periksa seluruh proses yang belum selesai dan sudah tiba (<code>AT ≤ t</code>).
+                        </li>
+                        <li>
+                            <strong>Jika belum ada proses yang tiba (<code>CPU Idle</code>):</strong>
+                            Catat blok <code>Idle</code> pada Gantt Chart, lalu majukan waktu <code>t</code> ke <code>AT</code> proses terdekat berikutnya.
+                        </li>
+                        <li>
+                            <strong>Hitung <code>WT</code> dan <code>RR</code> semua kandidat siap:</strong>
+                            Hitung <code>WT = t − AT</code> lalu <code>RR = (WT + BT) / BT</code> untuk setiap proses yang menunggu.
+                        </li>
+                        <li>
+                            <strong>Pilih pemenang &amp; jalankan penuh:</strong>
+                            Ambil proses dengan nilai <strong>RR tertinggi</strong>, masukkan ke Gantt Chart dari <code>t</code> sampai <code>t + BT</code>, lalu perbarui <code>t = t + BT</code>.
+                        </li>
+                        <li>
+                            <strong>Ulangi hingga selesai &amp; rekap tabel:</strong>
+                            Ulangi langkah 1–4 sampai seluruh proses selesai, lalu hitung <code>CT</code>, <code>TAT</code>, <code>WT</code>, <code>RT</code>, dan rata-ratanya.
+                        </li>
+                    </ol>
+
+                    <div class="pros-cons-grid">
+                        <div class="learn-card">
+                            <h4>❄ Penanganan Kondisi Idle</h4>
+                            <p>
+                                CPU bisa menganggur (<code>Idle</code>) ketika proses yang sedang jalan sudah selesai di waktu <code>t</code>,
+                                tetapi proses berikutnya baru datang pada waktu yang lebih besar dari <code>t</code>.
+                                Simulator otomatis menampilkan blok arsir <strong>Idle</strong> pada rentang waktu kosong tersebut.
+                            </p>
+                        </div>
+                        <div class="learn-card">
+                            <h4>⚖ Aturan Tie-Breaker (Jika RR Sama)</h4>
+                            <p>
+                                Apabila ada dua proses atau lebih memiliki nilai <strong>RR sama persis</strong> pada satu langkah,
+                                pemenangnya ditentukan oleh:
+                                <strong>(1) <code>AT</code> yang datang lebih awal</strong>, lalu jika masih sama dipilih berdasarkan
+                                <strong>(2) urutan input proses</strong> (<code>P1</code>, <code>P2</code>, dst.).
+                            </p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Tab 4: Latihan Soal Interaktif (6 Proses) -->
+                <div class="tab-panel" id="tab-latihan" role="tabpanel" hidden>
+                    <p class="quiz-intro">
+                        Pilih atau acak soal <strong>6 proses</strong> di bawah ini, lalu minta audiens mengisi tebakan
+                        <strong>Urutan Eksekusi (1–6)</strong> serta <strong>Average TAT &amp; WT</strong> langsung di web!
+                    </p>
+
+                    <div class="quiz-generator-bar">
+                        <button type="button" id="quizRandNoIdle" class="btn-mini btn-preset">
+                            🎲 Soal Acak (Tanpa Idle)
+                        </button>
+                        <button type="button" id="quizRandIdle" class="btn-mini btn-preset">
+                            ❄ Soal Acak (Ada Idle)
+                        </button>
+                        <button type="button" id="quizPreset1" class="btn-mini">
+                            📌 Soal Tetap 1 (Tanpa Idle)
+                        </button>
+                        <button type="button" id="quizPreset2" class="btn-mini">
+                            📌 Soal Tetap 2 (Ada Idle)
+                        </button>
+                    </div>
+
+                    <article class="quiz-card quiz-workspace" id="quizWorkspace">
+                        <div class="quiz-head">
+                            <div>
+                                <span class="quiz-badge" id="quizModeBadge">SOAL TETAP 1 • TANPA IDLE</span>
+                                <h4 id="quizProblemTitle">Latihan HRN 6 Proses — Kasus Standar</h4>
+                            </div>
+                            <button type="button" id="loadQuizToSimBtn" class="btn-mini btn-preset">
+                                ⚡ Isi Soal Ini ke Simulator
+                            </button>
+                        </div>
+
+                        <div id="quizTableContainer" class="hrn-table-scroll"></div>
+
+                        <div class="quiz-answer-sheet">
+                            <h5>✍ Lembar Jawaban Audiens</h5>
+
+                            <div class="quiz-order-grid" id="quizOrderGrid"></div>
+
+                            <div class="quiz-avg-inputs">
+                                <div class="quiz-field">
+                                    <label for="quizAvgTatInput">Tebak Average TAT</label>
+                                    <input type="number" id="quizAvgTatInput" step="0.01" placeholder="Contoh: 7.67">
+                                    <span class="field-status" id="quizAvgTatStatus"></span>
+                                </div>
+                                <div class="quiz-field">
+                                    <label for="quizAvgWtInput">Tebak Average WT</label>
+                                    <input type="number" id="quizAvgWtInput" step="0.01" placeholder="Contoh: 4.67">
+                                    <span class="field-status" id="quizAvgWtStatus"></span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="quiz-actions">
+                            <button type="button" id="checkQuizBtn" class="btn-primary btn-quiz-check">
+                                ✔ Cek Jawaban Saya
+                            </button>
+                            <button type="button" id="resetQuizBtn" class="btn-mini">
+                                ↺ Reset Isian
+                            </button>
+                            <button type="button" id="toggleQuizSolutionBtn" class="btn-mini" aria-expanded="false">
+                                ❄ Lihat Kunci Jawaban
+                            </button>
+                        </div>
+
+                        <div id="quizFeedback" class="quiz-feedback" hidden></div>
+                        <div id="quizSolutionBox" class="quiz-answer" hidden></div>
+                    </article>
+                </div>
+            </div>
+        </section>
+
         <!-- Input Proses -->
-        <section class="panel panel-input">
+        <section class="panel panel-input" id="inputPanel">
             <div class="panel-hud-bar">
                 <span class="panel-code">SYS.01 // PROCESS CONFIG</span>
                 <span class="panel-jp">プロセス設定</span>
